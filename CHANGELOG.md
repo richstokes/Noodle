@@ -4,7 +4,11 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- More songs are found in the lookup table when names differ only in spacing or punctuation ("OneRepublic", "Funkytown", "Y.M.C.A.") or carry a bracketed subtitle ("Kokomo (From The Cocktail Soundtrack)")
+
+### Models
+
+- Lookup table matching: after the exact match fails, a second pass ignores spacing and punctuation, drops bracketed subtitles, and tidies the dataset's own names ("ft-jay-z" suffixes, "%28" codes). The table data is unchanged. On 2,723 songs from the Billboard, KeyFinder, Beatles, Harmonix, guitar and pop lists: found 565 (20.7%) before, 614 (22.5%) after. I read all 49 extra matches and each is the right song. Typo matching (1-2 letters different) and prefix matching were measured and left out: typos mostly caught misspellings in the test lists themselves, and prefixes paired originals with remixes and acoustic versions in other keys. `eval/guitar.tsv` and `eval/pop.tsv` unchanged: 22 exact of 26, 18 exact of 20
 
 ## 0.1.10 - 2026-12-13
 

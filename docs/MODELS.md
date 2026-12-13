@@ -34,6 +34,8 @@ Key, audio only, on songs the network never saw (a fixed 20% of each dataset, on
 
 So: about 85-90% when the song is in the lookup table, about 70% (80% counting relatives) when it isn't. How often you land in the table depends on what you listen to. It's mostly popular songs; it had 17% of the older chart and dance songs in the original held-out set.
 
+Names are matched exactly after tidying (case, accents, "The", "&", remaster and live suffixes), then once more ignoring spacing, punctuation and bracketed subtitles. That second pass took the table from 565 to 614 hits on 2,723 test songs, with no wrong songs among the 49 it added. `analyze --lookup eval/billboard.tsv ...` prints what it adds.
+
 The audio numbers are a floor. The label sources only agree with each other ~87% of the time (several expert labels are a semitone off the actual recording), and Deezer sometimes serves a different recording than the one that was annotated.
 
 Tempo, 295 held-out songs: 79.3% right (85.5% on the Harmonix songs, whose labels are cleaner). Most of what's left is half/double, which the app shows as an alternative.
@@ -131,6 +133,7 @@ Stricter thresholds cut hits and false alarms together (Lydian at 2.5x: 32% caug
 - More training songs of the same kind: held-out accuracy is flat from a quarter of the training set (~340 songs, 64.4% exact) to all of it (~1,340 songs, 65.0%). `train_cnn.py --fraction` reproduces this. The limit is what a 30s clip contains and how clean the labels are, not how many songs there are
 - AcousticBrainz as a second opinion (key computed from the full track): pooled over many recordings of a song it helped a little, but that needs MusicBrainz's text search, which answers 503 most of the time. Via ISRC it's dependable but only covers ~60% of songs and was right on a third of them. Not worth the dependency
 - Rock Corpus for more rock training data: its keys are nominal, not sounding pitch (Billie Jean in G)
+- Typo-tolerant and prefix matching against the lookup table: typos found about 20 extra songs in 2,700, mostly misspellings in the test lists that Spotify wouldn't have, and prefix matching paired songs with their remixes and acoustic versions
 - Chordonomicon (crowd-sourced chord sheets by Spotify track ID) as a lookup: it only had 6 of the 26 songs on my guitar list, and half of those sheets were transposed away from the recording's key
 - Spotify's own key/tempo data: the audio features endpoint has been closed to new developer apps since November 2024, and the desktop app doesn't expose it
 

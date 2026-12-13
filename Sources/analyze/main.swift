@@ -202,6 +202,23 @@ if args.first == "--scales", args.count >= 2 {
     exit(0)
 }
 
+// --lookup set.tsv...: how many songs the lookup table finds, and what the
+// loose matching adds over exact names.
+if args.first == "--lookup", args.count >= 2 {
+    var total = 0, exact = 0, extra = 0, agree = 0, differ = 0
+    for path in args.dropFirst() where !path.hasPrefix("--") {
+        for item in loadSet(path) {
+            total += 1
+            if KnownKeys.shared.lookup(artist: item.artist, title: item.title, loose: false) != nil { exact += 1; continue }
+            guard let k = KnownKeys.shared.lookup(artist: item.artist, title: item.title) else { continue }
+            extra += 1
+            if let label = item.key { if label == k.key { agree += 1 } else { differ += 1 } }
+            print("\(item.artist) / \(item.title)\t\(item.key?.name ?? "?")\t\(k.key.name)")
+        }
+    }
+    print("songs \(total), exact \(exact), loose adds \(extra) (key agrees \(agree), differs \(differ), unlabelled \(extra - agree - differ))")
+    exit(0)
+}
 if args.first == "--dump", args.count >= 2 {
     // Writes, for the Python experiments in eval/:
     //   features/<set>.f32         frames x 72 semitone bins per song
