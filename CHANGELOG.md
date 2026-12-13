@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.1 - 2026-12-12
+
 - Fretboard scrolls sideways up to fret 24 (15 frets visible by default)
 - "One position" toggle: just the first-position box on guitar, one octave on piano
 - Guitar / Piano toggle, remembered between launches
