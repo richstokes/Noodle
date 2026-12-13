@@ -183,7 +183,24 @@ if args.first == "--fetch", args.count >= 2 {
     if tempoN > 0 { print("Tempo: \(tempoOK) right, \(tempoOctave) half/double, \(tempoN - tempoOK - tempoOctave) off, of \(tempoN)") }
 } else if args.first == "--logits", args.count >= 2 {
     print(try AudioAnalyzer.keyLogits(fileURL: URL(fileURLWithPath: args[1])).map { String(format: "%.4f", $0) }.joined(separator: " "))
-} else if args.first == "--dump", args.count >= 2 {
+} else // --scales set.tsv: which scales the app would suggest for each song, given the
+// labelled key (so this tests the scale choice, not the key detection).
+if args.first == "--scales", args.count >= 2 {
+    let dir = clipDir(for: args[1])
+    let items = loadSet(args[1]).filter { $0.key != nil && FileManager.default.fileExists(atPath: clipURL(dir, $0).path) }
+    var lines = [String](repeating: "", count: items.count)
+    let lock = NSLock()
+    DispatchQueue.concurrentPerform(iterations: items.count) { i in
+        guard let a = try? AudioAnalyzer.analyze(fileURL: clipURL(dir, items[i])), let key = items[i].key else { return }
+        let names = Theory.suggestions(for: key, chroma: a.chroma).map { $0.name.split(separator: " ").dropFirst().joined(separator: " ") }
+        let rolled = (0..<12).map { String(format: "%.3f", a.chroma[(key.tonic + $0) % 12]) }.joined(separator: " ")
+        lock.lock(); lines[i] = "\(items[i].index)\t\(names.joined(separator: "|"))\t\(rolled)"; lock.unlock()
+    }
+    print(lines.filter { !$0.isEmpty }.joined(separator: "\n"))
+    exit(0)
+}
+
+if args.first == "--dump", args.count >= 2 {
     // Writes, for the Python experiments in eval/:
     //   features/<set>.f32         frames x 72 semitone bins per song
     //   features/<set>.spec.f32    frames x 144 log-frequency bands per song

@@ -75,9 +75,44 @@ Label sources:
 - `pop.tsv`, `guitar.tsv` - hand-labelled, small, not used for training
 - `heldout.tsv` - the held-out 20% of the three key sets, so the Swift CLI can score exactly what the Python split holds out
 
+## Accuracy by genre
+
+Audio-only key, 2,108 held-out songs, genre from Deezer's album tag (`eval/fetch_genres.py`, `eval/genre_report.py`):
+
+| genre | songs | exact | exact + relative | wrong |
+|---|---|---|---|---|
+| Country | 34 | 94% | 94% | 3% |
+| Pop | 436 | 77% | 86% | 8% |
+| Rock | 288 | 69% | 80% | 10% |
+| Dance | 178 | 69% | 86% | 7% |
+| R&B | 67 | 67% | 82% | 12% |
+| Alternative | 361 | 66% | 80% | 12% |
+| Electro | 284 | 66% | 78% | 12% |
+| Films/Games | 122 | 64% | 73% | 17% |
+| Rap/Hip Hop | 99 | 61% | 70% | 21% |
+| Jazz | 27 | 52% | 63% | 30% |
+| Classical | 35 | 51% | 57% | 29% |
+
+Jazz and classical are clearly worse, though on small samples (27 and 35 songs). Both modulate, and the training data has very little of either.
+
+## Scale suggestions
+
+Tested separately from key detection: given the right key, does the app offer the mode the song is annotated in? 1,060 modal songs from Hooktheory (`eval/modes.tsv`, `analyze --scales`):
+
+| annotated mode | songs | app offers it |
+|---|---|---|
+| Dorian | 455 | 46% |
+| Mixolydian | 378 | 50% |
+| Harmonic minor | 17 | 35% |
+| Phrygian | 99 | never (not a scale the app knows) |
+| Lydian | 111 | never (same) |
+
+On 8,869 plain major/minor songs it adds Mixolydian to 7% of major songs and Dorian to 10% of minor ones. The pentatonic and blues suggestions fit all of these modes except Phrygian and Lydian colour, so "wrong mode" mostly means a missed better option, not a bad one.
+
 ## Things I tried that didn't help
 
 - Better key profiles, chord histograms, chord-transition features, an MLP on top of those: all plateau around 68% on Billboard (profile matching is at 64%)
+- Genre as an input: leaning each song towards its genre's usual major/minor split changed held-out exact by +0.3 points (sd 0.6 over 20 splits), which is noise. The model already hears what the genre would tell it
 - Bigger networks, ensembles of four, test-time transposition: no change. The networks all miss the same songs
 - Hooktheory's tempo (from its beat alignment) in place of the tempo network: slightly worse, its beat unit is often half or double the usual count
 - More training songs of the same kind: held-out accuracy is flat from a quarter of the training set (~340 songs, 64.4% exact) to all of it (~1,340 songs, 65.0%). `train_cnn.py --fraction` reproduces this. The limit is what a 30s clip contains and how clean the labels are, not how many songs there are
