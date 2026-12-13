@@ -11,7 +11,15 @@ Mac app that watches what Spotify or Apple Music is playing and shows the key, t
 
 ## Install
 
-Download [Noodle.dmg](https://github.com/richstokes/Noodle/releases/latest/download/Noodle.dmg) from the latest release, open it and drag Noodle into Applications. Needs macOS 14.4+ (Apple Silicon or Intel) and the Spotify desktop app or Apple Music.
+With Homebrew:
+
+```
+brew install --cask richstokes/tap/noodle
+```
+
+Recent Homebrew versions ask you to trust a third-party tap first; if it says so, run `brew trust richstokes/tap` and try again. `brew upgrade --cask noodle` updates it.
+
+Or by hand: download [Noodle.dmg](https://github.com/richstokes/Noodle/releases/latest/download/Noodle.dmg) from the latest release, open it and drag Noodle into Applications. Needs macOS 14.4+ (Apple Silicon or Intel) and the Spotify desktop app or Apple Music.
 
 macOS asks for two permissions:
 
@@ -55,7 +63,7 @@ To test the analysis without the app:
 swift run -c release analyze "Michael Jackson" "Billie Jean"
 ```
 
-`scripts/release.sh` builds, signs, notarizes and publishes `Noodle.dmg` as a GitHub release (patch bump by default; setup notes are at the top of the script).
+`scripts/release.sh` builds, signs, notarizes and publishes `Noodle.dmg` as a GitHub release, then updates the Homebrew cask in [richstokes/homebrew-tap](https://github.com/richstokes/homebrew-tap) (patch bump by default; setup notes are at the top of the script).
 
 ## More
 

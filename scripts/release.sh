@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds a universal Noodle.app, signs it with your Developer ID, notarizes it,
-# wraps it in a DMG and publishes it as a GitHub release.
+# wraps it in a DMG, publishes it as a GitHub release and points the Homebrew
+# cask (richstokes/homebrew-tap) at it.
 #
 # Usage:
 #   scripts/release.sh            # bump patch: v0.1.0 -> v0.1.1
@@ -150,6 +151,10 @@ EOF
 # https://github.com/$REPO/releases/latest/download/Noodle.dmg
 gh release create "$TAG" "$DMG" --repo "$REPO" --title "Noodle $VERSION" \
     --notes "$NOTES" --generate-notes
+
+step "Updating the Homebrew cask"
+# A failure here shouldn't undo a published release; say so and carry on.
+"$(dirname "$0")/update-cask.sh" "$VERSION" "$DMG" || echo "warning: cask not updated; run scripts/update-cask.sh $VERSION" >&2
 
 echo
 echo "Released: https://github.com/$REPO/releases/tag/$TAG"
