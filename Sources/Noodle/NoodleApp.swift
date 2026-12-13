@@ -117,6 +117,8 @@ struct ReportView: View {
     private var analysis: AudioAnalysis { report.analysis }
     private var key: MusicalKey { model.activeKey ?? analysis.key }
     @State private var selectedScaleID: String?
+    /// Guitar neck or piano keyboard; remembered between launches.
+    @AppStorage("instrument") private var instrument = "guitar"
 
     private var suggestions: [ScaleSuggestion] { Theory.suggestions(for: key, chroma: analysis.chroma) }
     private var selectedScale: ScaleSuggestion? {
@@ -151,9 +153,24 @@ struct ReportView: View {
 
     @ViewBuilder private var fretboard: some View {
             if let scale = selectedScale {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(scale.name.uppercased()).font(.caption2).foregroundStyle(.secondary)
-                    FretboardView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(scale.name.uppercased()).font(.caption2).foregroundStyle(.secondary)
+                        Spacer()
+                        Picker("Instrument", selection: $instrument) {
+                            Text("Guitar").tag("guitar")
+                            Text("Piano").tag("piano")
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .fixedSize()
+                    }
+                    if instrument == "piano" {
+                        PianoView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats)
+                    } else {
+                        FretboardView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats)
+                    }
                 }
             }
     }
@@ -344,11 +361,65 @@ struct ChromaView: View {
     }
 }
 
+/// Two octaves of piano keyboard with the scale's notes marked. Roots are solid.
+struct PianoView: View {
+    let pitchClasses: [Int]
+    let flats: Bool
+
+    @State private var width: CGFloat = 620
+    private let whites = [0, 2, 4, 5, 7, 9, 11]
+    // Black keys sit after these white keys of each octave (C# after C, and so on).
+    private let blacks: [(after: Int, pc: Int)] = [(0, 1), (1, 3), (3, 6), (4, 8), (5, 10)]
+    private let octaves = 2
+
+    var body: some View {
+        Canvas { ctx, size in
+            let whiteCount = octaves * 7 + 1            // finish on a C
+            let keyWidth = (size.width - 2) / CGFloat(whiteCount)
+            let blackWidth = keyWidth * 0.6
+            let blackHeight = size.height * 0.6
+            let root = pitchClasses.first
+            let radius = min(keyWidth * 0.36, blackWidth * 0.5 - 1, 16)
+
+            func mark(_ pc: Int, x: CGFloat, y: CGFloat, onBlack: Bool) {
+                guard pitchClasses.contains(pc) else { return }
+                let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
+                let isRoot = pc == root
+                ctx.fill(Path(ellipseIn: rect), with: .color(isRoot ? .accentColor : onBlack ? Color(white: 0.15) : .white))
+                ctx.stroke(Path(ellipseIn: rect), with: .color(.accentColor), lineWidth: 1.5)
+                ctx.draw(Text(Note.name(pc, flats: flats))
+                    .font(.system(size: radius * 0.9, weight: .semibold))
+                    .foregroundColor(isRoot || onBlack ? .white : .black),
+                    at: CGPoint(x: x, y: y))
+            }
+
+            for i in 0..<whiteCount {
+                let rect = CGRect(x: 1 + CGFloat(i) * keyWidth, y: 1, width: keyWidth, height: size.height - 2)
+                let path = Path(roundedRect: rect, cornerRadius: 3)
+                ctx.fill(path, with: .color(Color(white: 0.93)))
+                ctx.stroke(path, with: .color(Color(white: 0.45)), lineWidth: 1)
+                mark(whites[i % 7], x: rect.midX, y: size.height - radius - 8, onBlack: false)
+            }
+            for octave in 0..<octaves {
+                for black in blacks {
+                    let x = 1 + CGFloat(octave * 7 + black.after + 1) * keyWidth
+                    let rect = CGRect(x: x - blackWidth / 2, y: 1, width: blackWidth, height: blackHeight)
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(Color(white: 0.1)))
+                    mark(black.pc, x: x, y: blackHeight - radius - 5, onBlack: true)
+                }
+            }
+        }
+        .frame(height: min(240, max(120, width / 4.5)))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
 /// Standard-tuned neck with the scale's notes marked. Roots are solid.
 struct FretboardView: View {
     let pitchClasses: [Int]
     let flats: Bool
 
+    @State private var width: CGFloat = 620
     private let fretCount = 15
     // Open strings top to bottom as in tab: e B G D A E.
     private let openStrings = [4, 11, 7, 2, 9, 4]
@@ -356,11 +427,12 @@ struct FretboardView: View {
 
     var body: some View {
         Canvas { ctx, size in
-            let nutX: CGFloat = 30
-            let top: CGFloat = 12
-            let numberRow: CGFloat = 28
-            let boardHeight = size.height - top - numberRow - 4
-            let stringGap = boardHeight / 5
+            // Margins are sized from the note dots so the top string, the bottom
+            // string and the open-string dots left of the nut all fit at any size.
+            let stringGap = (size.height - 22) / 5.84
+            let dot = stringGap * 0.42
+            let top = dot + 2
+            let nutX = dot * 2 + 8
             let fretWidth = (size.width - nutX - 6) / CGFloat(fretCount)
             func y(_ string: Int) -> CGFloat { top + CGFloat(string) * stringGap }
             func fretX(_ fret: Int) -> CGFloat { nutX + CGFloat(fret) * fretWidth }
@@ -394,7 +466,7 @@ struct FretboardView: View {
 
             // Scale notes
             let root = pitchClasses.first
-            let radius = min(stringGap, fretWidth) * 0.42
+            let radius = min(dot, fretWidth * 0.42)
             for string in 0..<6 {
                 for fret in 0...fretCount {
                     let pc = (openStrings[string] + fret) % 12
@@ -412,7 +484,7 @@ struct FretboardView: View {
             }
         }
         // Grows with the window, keeping the proportions of the neck.
-        .aspectRatio(3.5, contentMode: .fit)
-        .frame(minHeight: 140, maxHeight: 360)
+        .frame(height: min(360, max(150, width / 3.5)))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
