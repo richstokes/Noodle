@@ -1,0 +1,33 @@
+# Changelog
+
+Newest first. Model changes get their own "Models" entry with what changed in the data or recipe and the before/after numbers.
+
+## Unreleased
+
+- Fretboard scrolls sideways up to fret 24 (15 frets visible by default)
+- "One position" toggle: just the first-position box on guitar, one octave on piano
+- Guitar / Piano toggle, remembered between launches
+- Relative key under the key name is clickable
+- Window is resizable; scales and chords move beside the fretboard when it's wide
+- Fixed the top of the fretboard being cut off
+- Known-song lookup: keys for ~14,000 songs from the Hooktheory dataset are used ahead of the audio model. Key on the hand-labelled lists went from 15/26 to 22/26 exact (guitar) and 12/20 to 18/20 (pop)
+- README split up: technical detail moved to docs/MODELS.md, history to this file
+
+### Models
+
+- 2026-12-12 - Key network retrained with ~8,900 Hooktheory songs added to Billboard, Beatles and KeyFinder (~10,500 songs, same architecture, width 12, 20 epochs). Held-out exact, one clip: Hooktheory 65.0% → 68.8%, Billboard 69.9% → 74.0%, Beatles 73.3% → 76.7%, KeyFinder 60.4% → 59.3%. On the hand-labelled lists (audio only, both clips) it's a song worse on each, 16 → 15 of 26 and 13 → 12 of 20, though the old model had trained on some of those songs
+- Tempo network unchanged
+
+## 0.1.0 - 2026-12-12
+
+First release.
+
+- Reads the playing track from the Spotify desktop app
+- Key and tempo from Deezer/iTunes preview clips, refined from Spotify's own audio while the song plays
+- Scale suggestions, chords in the key, fretboard
+- Key and half/double tempo corrections remembered per song
+
+### Models
+
+- Key network: octave-folding CNN on a log-frequency spectrogram, trained on Billboard, Beatles and KeyFinder (~1,700 songs). Held-out, both clips: 66.9% exact, MIREX 0.743, against 53.4% for the profile matching it replaced
+- Tempo network: MLP over autocorrelation tempograms, trained on Billboard and Harmonix. Held-out: 79.3% right, up from 74.2% without it

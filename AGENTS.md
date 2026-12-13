@@ -1,0 +1,17 @@
+# Notes for agents
+
+Noodle is a SwiftPM Mac app: `NoodleCore` (analysis), `Noodle` (SwiftUI app), `analyze` (CLI and eval harness). Training code is in `eval/`. See `docs/MODELS.md` for how detection works.
+
+## Rules
+
+- Push to `main`. No feature branches
+- Add a line to `CHANGELOG.md` under "Unreleased" for anything a user would notice
+- Log every change to the models in `CHANGELOG.md` under "Models". That means new weights (`KeyNetWeights.swift`, `TempoNetWeights.swift`), training data, the training recipe, the audio features, or the lookup table (`KnownKeysData.swift`). Say what changed and give before/after numbers on the held-out sets and on `eval/guitar.tsv` and `eval/pop.tsv`. If the numbers in `docs/MODELS.md` moved, update them too
+- Don't ship new weights without scoring them first (commands are in `docs/MODELS.md`). A model that's worse on held-out songs doesn't go in
+- After committing and pushing changes to `main`, run `scripts/release.sh` to publish a new build (patch bump by default). When it finishes, move the "Unreleased" changelog entries under the new version and date. Docs-only changes don't need a release
+
+## Checking your work
+
+- `./build-app.sh` builds and relaunches the app
+- `swift build -c release --product analyze && .build/release/analyze --eval eval/guitar.tsv --clips both --known` scores the hand-labelled guitar list the way the app behaves. Needs the clips fetched first
+- The weights and lookup table files are generated. Don't edit them by hand
