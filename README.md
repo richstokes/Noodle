@@ -117,6 +117,7 @@ Label sources:
 
 - Better key profiles, chord histograms, chord-transition features, an MLP on top of those: all plateau around 68% on Billboard (profile matching is at 64%)
 - Bigger networks, ensembles of four, test-time transposition: no change. The networks all miss the same songs
+- More training songs of the same kind: held-out accuracy is flat from a quarter of the training set (~340 songs, 64.4% exact) to all of it (~1,340 songs, 65.0%). `train_cnn.py --fraction` reproduces this. The limit is what a 30s clip contains and how clean the labels are, not how many songs there are
 - AcousticBrainz as a second opinion (key computed from the full track): pooled over many recordings of a song it helped a little, but that needs MusicBrainz's text search, which answers 503 most of the time. Via ISRC it's dependable but only covers ~60% of songs and was right on a third of them. Not worth the dependency
 - Rock Corpus for more rock training data: its keys are nominal, not sounding pitch (Billie Jean in G)
 - Chordonomicon (crowd-sourced chord sheets by Spotify track ID) as a lookup: it only had 6 of the 26 songs on my guitar list, and half of those sheets were transposed away from the recording's key

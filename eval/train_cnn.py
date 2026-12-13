@@ -116,6 +116,7 @@ def main():
     ap.add_argument("--export", help="write weights to this file for the Swift app")
     ap.add_argument("--save-logits", help="save held-out logits (npz) for ensembling experiments")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--fraction", type=float, default=1.0, help="train on this share of the training songs (learning curve)")
     a = ap.parse_args()
 
     torch.manual_seed(a.seed)
@@ -131,6 +132,8 @@ def main():
         songs += s; ys += list(y); src += [name] * len(y); test_mask += list(held)
     y = np.array(ys); src = np.array(src); test_mask = np.array(test_mask)
     train_idx = np.arange(len(y)) if a.all else np.where(~test_mask)[0]
+    if a.fraction < 1:
+        train_idx = np.random.default_rng(7).permutation(train_idx)[: int(len(train_idx) * a.fraction)]
     test_idx = np.where(test_mask)[0]
     external = {n: load_spec(n) for n in ("pop", "guitar")}
     print(f"{len(train_idx)} train, {len(test_idx)} held out, minor share {np.mean(y >= 12):.2f}, device {dev}", flush=True)
