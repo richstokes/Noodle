@@ -1,0 +1,275 @@
+import Foundation
+import NoodleCore
+import SwiftUI
+
+/// What the user has corrected for a song. Saved, so it sticks next time.
+struct Correction: Codable, Equatable {
+    var key: MusicalKey?
+    /// 0.5, 1 or 2: show the tempo at half or double the detected figure.
+    var tempoScale: Double?
+
+    var isEmpty: Bool { key == nil && (tempoScale ?? 1) == 1 }
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    enum Phase {
+        case idle(String)
+        case loading
+        case ready(SongReport)
+        case failed(String)
+    }
+
+    @Published private(set) var track: TrackInfo?
+    @Published private(set) var paused = false
+    @Published private(set) var phase: Phase = .idle("Starting up…")
+    @Published private(set) var correction = Correction()
+    /// Live audio from Spotify is arriving for the current song.
+    @Published private(set) var listening = false
+    /// Set when the audio tap gives nothing but silence while a song plays.
+    @Published private(set) var captureProblem: String?
+
+    private let watcher = SpotifyWatcher()
+    private let tap = SpotifyTap()
+    private let cache = ReportCache()
+    private let corrections = CorrectionStore()
+    private var work: Task<Void, Never>?
+    private var liveWork: Task<Void, Never>?
+    private var pendingChunks: [SpotifyTap.Chunk] = []
+    private var silentChunks = 0
+    private var watchdog: Timer?
+
+    /// Stop adding live audio after this much of one song; more doesn't help.
+    private let maxLiveSeconds = 900.0
+
+    init() {
+        watcher.onChange = { [weak self] in self?.apply($0) }
+        tap.onChunk = { [weak self] chunk in
+            Task { @MainActor in self?.receive(chunk) }
+        }
+        watcher.start()
+        // Spotify can quit and relaunch, or the output device can change; if a song
+        // is playing and the tap has gone quiet, rebuild it.
+        watchdog = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkTap() }
+        }
+    }
+
+    var report: SongReport? {
+        if case .ready(let r) = phase { return r }
+        return nil
+    }
+
+    var detectedKey: MusicalKey? { report?.analysis.key }
+    var activeKey: MusicalKey? { correction.key ?? detectedKey }
+    var tempoScale: Double { correction.tempoScale ?? 1 }
+    var activeBPM: Double? { report.map { $0.analysis.bpm * tempoScale } }
+
+    func refresh() { watcher.refresh() }
+
+    func reanalyze() {
+        guard let track else { return }
+        Task {
+            await cache.remove(track.id)
+            tap.reset()
+            pendingChunks.removeAll()
+            analyze(track)
+        }
+    }
+
+    // MARK: - Corrections
+
+    /// Pick a key by hand (nil goes back to the detected one). Remembered per song.
+    func setKey(_ key: MusicalKey?) {
+        correction.key = key == detectedKey ? nil : key
+        saveCorrection()
+    }
+
+    func setTempoScale(_ scale: Double) {
+        correction.tempoScale = scale == 1 ? nil : scale
+        saveCorrection()
+    }
+
+    private func saveCorrection() {
+        guard let id = track?.id else { return }
+        let c = correction
+        Task { await corrections.set(c, for: id) }
+    }
+
+    // MARK: - Spotify state
+
+    private func apply(_ status: SpotifyWatcher.Status) {
+        switch status {
+        case .notRunning:
+            clear("Spotify isn't running")
+        case .stopped:
+            clear("Nothing playing in Spotify")
+        case .needsPermission:
+            clear("Allow Noodle to control Spotify in System Settings → Privacy & Security → Automation, then hit refresh. Or just skip to the next song.")
+        case .playing(let t, let isPaused):
+            paused = isPaused
+            if t.id != track?.id {
+                track = t
+                correction = Correction()
+                pendingChunks.removeAll()
+                silentChunks = 0
+                listening = false
+                tap.reset()
+                Task {
+                    let saved = await corrections.get(t.id)
+                    if track?.id == t.id { correction = saved }
+                }
+                analyze(t)
+            }
+            updateCapture()
+        }
+    }
+
+    private func clear(_ message: String) {
+        work?.cancel()
+        track = nil
+        paused = false
+        listening = false
+        correction = Correction()
+        pendingChunks.removeAll()
+        phase = .idle(message)
+        updateCapture()
+    }
+
+    private var isAd: Bool { track?.id.hasPrefix("spotify:ad:") ?? false }
+
+    private func updateCapture() {
+        let wanted = track != nil && !paused && !isAd
+        if wanted && !tap.isRunning { tap.start() }
+        tap.setCapturing(wanted)
+        if !wanted { listening = false }
+    }
+
+    private func checkTap() {
+        guard track != nil, !paused, !isAd else { return }
+        if !tap.isRunning {
+            tap.start()
+            tap.setCapturing(true)
+        } else if tap.secondsSinceAudio() > 8 {
+            tap.stop()
+            tap.start()
+            tap.setCapturing(true)
+        }
+    }
+
+    // MARK: - Preview clips
+
+    private func analyze(_ t: TrackInfo) {
+        work?.cancel()
+        // Ads have no useful metadata.
+        if t.id.hasPrefix("spotify:ad:") {
+            phase = .idle("Ad break")
+            return
+        }
+        phase = .loading
+        work = Task {
+            if let cached = await cache.report(for: t.id) {
+                finishLoading(.ready(cached), for: t)
+                return
+            }
+            do {
+                let r = try await SongAnalyzer.analyze(t)
+                guard !Task.isCancelled else { return }
+                await cache.store(r)
+                finishLoading(.ready(r), for: t)
+            } catch {
+                guard !Task.isCancelled else { return }
+                finishLoading(.failed(error.localizedDescription), for: t)
+            }
+        }
+    }
+
+    private func finishLoading(_ result: Phase, for t: TrackInfo) {
+        guard track?.id == t.id else { return }
+        phase = result
+        // Live audio that arrived while the clips were downloading.
+        let waiting = pendingChunks
+        pendingChunks.removeAll()
+        waiting.forEach(addLive)
+    }
+
+    // MARK: - Live audio
+
+    private func receive(_ chunk: SpotifyTap.Chunk) {
+        guard track != nil, !paused, !isAd else { return }
+        if chunk.silent {
+            silentChunks += 1
+            listening = false
+            if silentChunks >= 2 {
+                captureProblem = "Can't hear Spotify. Allow Noodle under System Settings → Privacy & Security → Screen & System Audio Recording (System Audio Recording Only), or check Spotify isn't muted."
+            }
+            return
+        }
+        silentChunks = 0
+        captureProblem = nil
+        listening = true
+        if case .loading = phase {
+            pendingChunks.append(chunk)
+        } else {
+            addLive(chunk)
+        }
+    }
+
+    /// Folds a chunk of live audio into the current song's evidence, one at a time.
+    private func addLive(_ chunk: SpotifyTap.Chunk) {
+        guard let t = track else { return }
+        let previous = liveWork
+        liveWork = Task {
+            await previous?.value
+            guard track?.id == t.id else { return }
+
+            // Start from what we have; a song with no preview clips starts from nothing.
+            let base = report
+            var evidence = base?.evidence ?? SongEvidence()
+            guard evidence.liveSeconds < maxLiveSeconds else { return }
+
+            let updated: SongEvidence? = await Task.detached(priority: .utility) {
+                do {
+                    try evidence.add(samples: chunk.samples, sampleRate: chunk.sampleRate, live: true)
+                    return evidence
+                } catch {
+                    return nil
+                }
+            }.value
+            guard let updated, track?.id == t.id else { return }
+
+            let r = SongReport(track: t,
+                               matchedTitle: base?.matchedTitle ?? t.title,
+                               matchedArtist: base?.matchedArtist ?? t.artist,
+                               evidence: updated)
+            phase = .ready(r)
+            await cache.store(r)
+        }
+    }
+}
+
+/// Per-song corrections, saved next to the analysis cache.
+actor CorrectionStore {
+    private var items: [String: Correction] = [:]
+    private let url: URL
+
+    init() {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Noodle", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        url = dir.appendingPathComponent("corrections.json")
+        if let data = try? Data(contentsOf: url),
+           let saved = try? JSONDecoder().decode([String: Correction].self, from: data) {
+            items = saved
+        }
+    }
+
+    func get(_ id: String) -> Correction { items[id] ?? Correction() }
+
+    func set(_ correction: Correction, for id: String) {
+        items[id] = correction.isEmpty ? nil : correction
+        if let data = try? JSONEncoder().encode(items) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+}

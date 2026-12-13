@@ -1,0 +1,373 @@
+import NoodleCore
+import SwiftUI
+
+@main
+struct NoodleApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        Window("Noodle", id: "main") {
+            ContentView()
+                .environmentObject(model)
+        }
+        .windowResizability(.contentSize)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+struct ContentView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            Divider()
+            switch model.phase {
+            case .idle(let message):
+                Text(message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            case .loading:
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Getting a first guess from preview clips…").foregroundStyle(.secondary)
+                }
+            case .failed(let message):
+                Label(message + (model.listening ? ". Listening to the song itself instead; give it 20 seconds." : ""),
+                      systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .ready(let report):
+                ReportView(report: report)
+            }
+            if let problem = model.captureProblem {
+                Label(problem, systemImage: "speaker.slash")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            footer
+        }
+        .padding(16)
+        .frame(width: 620)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.track?.title ?? "Noodle")
+                    .font(.headline)
+                    .lineLimit(2)
+                if let artist = model.track?.artist {
+                    Text(artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer()
+            if model.paused {
+                Image(systemName: "pause.fill").foregroundStyle(.secondary)
+            } else if model.listening {
+                Label("Listening to Spotify", systemImage: "waveform")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .help("Hearing the song as Spotify plays it. The result firms up as more of the song goes by.")
+            }
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Button("Refresh") { model.refresh() }
+            if model.track != nil {
+                Button("Re-analyse") { model.reanalyze() }
+            }
+        }
+        .buttonStyle(.borderless)
+        .font(.callout)
+    }
+}
+
+struct ReportView: View {
+    @EnvironmentObject var model: AppModel
+    let report: SongReport
+
+    private var analysis: AudioAnalysis { report.analysis }
+    private var key: MusicalKey { model.activeKey ?? analysis.key }
+    @State private var selectedScaleID: String?
+
+    private var suggestions: [ScaleSuggestion] { Theory.suggestions(for: key, chroma: analysis.chroma) }
+    private var selectedScale: ScaleSuggestion? {
+        suggestions.first { $0.id == selectedScaleID } ?? suggestions.first
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            keyAndTempo
+            if analysis.keyConfidence < 0.5 && model.correction.key == nil { alternatives }
+            if abs(analysis.tuningCents) > 30 {
+                Label(String(format: "Recording is ~%.0f cents %@ concert pitch. You may need to retune to play along.",
+                             abs(analysis.tuningCents), analysis.tuningCents > 0 ? "sharp of" : "flat of"),
+                      systemImage: "tuningfork")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let scale = selectedScale {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(scale.name.uppercased()).font(.caption2).foregroundStyle(.secondary)
+                    FretboardView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats)
+                }
+            }
+            scales
+            chords
+            ChromaView(chroma: analysis.chroma, key: key)
+            Text(basis)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+            if matchDiffers(report) {
+                Text("Analysed: \(report.matchedArtist) - \(report.matchedTitle)")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    /// What the result is based on, e.g. "Based on 2 preview clips + 1:40 of the song · 84% confident".
+    private var basis: String {
+        var parts: [String] = []
+        if analysis.clipCount > 0 {
+            parts.append("\(analysis.clipCount) preview clip\(analysis.clipCount == 1 ? "" : "s")")
+        }
+        if analysis.liveSeconds > 0 {
+            let s = Int(analysis.liveSeconds)
+            parts.append(String(format: "%d:%02d of the song as it played", s / 60, s % 60))
+        }
+        return "Based on " + parts.joined(separator: " + ")
+            + String(format: " · %.0f%% confident in %@", analysis.keyConfidence * 100, analysis.key.name)
+    }
+
+    /// Pick any key by hand. The choice is saved for this song.
+    private var keyMenu: some View {
+        Menu {
+            if model.correction.key != nil {
+                Button("Use detected (\(analysis.key.name))") { model.setKey(nil) }
+                Divider()
+            }
+            ForEach([false, true], id: \.self) { minor in
+                Menu(minor ? "Minor" : "Major") {
+                    ForEach(0..<12, id: \.self) { tonic in
+                        let k = MusicalKey(tonic: tonic, isMinor: minor)
+                        Button(k.name) { model.setKey(k) }
+                    }
+                }
+            }
+        } label: {
+            Text(model.correction.key == nil ? "Wrong? Change" : "Your pick · change")
+                .font(.caption2)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+    }
+
+    private var keyAndTempo: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 24) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    Text("KEY").font(.caption2).foregroundStyle(.secondary)
+                    keyMenu
+                }
+                Text(key.name).font(.system(size: 26, weight: .semibold))
+                Text("Relative: \(key.relative.name) (same notes)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("TEMPO").font(.caption2).foregroundStyle(.secondary)
+                let bpm = analysis.bpm * model.tempoScale
+                // The other plausible reading; clicking it swaps and remembers the choice.
+                let otherScale = model.tempoScale != 1 ? 1.0 : (analysis.bpm >= 120 ? 0.5 : 2.0)
+                let other = analysis.bpm * otherScale
+                Text("\(Int(bpm.rounded())) BPM").font(.system(size: 26, weight: .semibold))
+                Button("or \(Int(other.rounded())) \(other < bpm ? "half-time" : "double-time") · use this") {
+                    model.setTempoScale(otherScale)
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
+            }
+        }
+    }
+
+    private var alternatives: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Not totally sure. Could also be:").font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                ForEach(analysis.candidates.prefix(4), id: \.key) { c in
+                    let selected = c.key == key
+                    Button(c.key.shortName) { model.setKey(c.key) }
+                    .buttonStyle(.bordered)
+                    .tint(selected ? .accentColor : nil)
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    private var scales: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("SCALES TO TRY").font(.caption2).foregroundStyle(.secondary)
+            Text("Click a scale to show it on the fretboard").font(.caption2).foregroundStyle(.tertiary)
+            ForEach(suggestions) { s in
+                let selected = s.id == selectedScale?.id
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(s.name).font(.callout.weight(.semibold))
+                        Spacer()
+                        Text(s.notes.joined(separator: " "))
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(s.tip)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 5)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(selected ? Color.accentColor.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                .contentShape(Rectangle())
+                .onTapGesture { selectedScaleID = s.id }
+            }
+        }
+    }
+
+    private var chords: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("CHORDS IN THIS KEY").font(.caption2).foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                ForEach(Theory.diatonicChords(for: key), id: \.numeral) { c in
+                    VStack(spacing: 1) {
+                        Text(c.chord).font(.callout.weight(.medium))
+                        Text(c.numeral).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 5))
+                }
+            }
+        }
+    }
+
+    private func matchDiffers(_ r: SongReport) -> Bool {
+        let norm: (String) -> String = { $0.lowercased().filter { $0.isLetter || $0.isNumber } }
+        return norm(r.matchedTitle) != norm(r.track.title) || norm(r.matchedArtist) != norm(Self.firstArtist(r.track.artist))
+    }
+
+    private static func firstArtist(_ s: String) -> String {
+        s.components(separatedBy: ", ").first ?? s
+    }
+}
+
+/// How much each note shows up in the song, with the key's scale notes highlighted.
+struct ChromaView: View {
+    let chroma: [Float]
+    let key: MusicalKey
+
+    var body: some View {
+        let scale = Set((key.isMinor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map { ($0 + key.tonic) % 12 })
+        VStack(alignment: .leading, spacing: 4) {
+            Text("NOTES IN THE SONG").font(.caption2).foregroundStyle(.secondary)
+            HStack(alignment: .bottom, spacing: 3) {
+                ForEach(0..<12, id: \.self) { i in
+                    let pc = (key.tonic + i) % 12
+                    VStack(spacing: 2) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(pc == key.tonic ? Color.accentColor : scale.contains(pc) ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.3))
+                            .frame(height: max(2, CGFloat(chroma[pc]) * 40))
+                        Text(Note.name(pc, flats: key.prefersFlats))
+                            .font(.system(size: 9))
+                            .foregroundStyle(scale.contains(pc) ? .primary : .secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 54, alignment: .bottom)
+        }
+    }
+}
+
+/// Standard-tuned neck with the scale's notes marked. Roots are solid.
+struct FretboardView: View {
+    let pitchClasses: [Int]
+    let flats: Bool
+
+    private let fretCount = 15
+    // Open strings top to bottom as in tab: e B G D A E.
+    private let openStrings = [4, 11, 7, 2, 9, 4]
+    private let inlays = [3, 5, 7, 9, 12, 15]
+
+    var body: some View {
+        Canvas { ctx, size in
+            let nutX: CGFloat = 30
+            let top: CGFloat = 12
+            let numberRow: CGFloat = 28
+            let boardHeight = size.height - top - numberRow - 4
+            let stringGap = boardHeight / 5
+            let fretWidth = (size.width - nutX - 6) / CGFloat(fretCount)
+            func y(_ string: Int) -> CGFloat { top + CGFloat(string) * stringGap }
+            func fretX(_ fret: Int) -> CGFloat { nutX + CGFloat(fret) * fretWidth }
+
+            // Inlays and fret numbers
+            for fret in inlays {
+                let cx = fretX(fret) - fretWidth / 2
+                let ys = fret == 12 ? [y(1) + stringGap / 2, y(3) + stringGap / 2] : [y(2) + stringGap / 2]
+                for cy in ys {
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx - 4, y: cy - 4, width: 8, height: 8)), with: .color(.secondary.opacity(0.25)))
+                }
+                ctx.draw(Text("\(fret)").font(.system(size: 9)).foregroundColor(.secondary),
+                         at: CGPoint(x: cx, y: size.height - 6))
+            }
+
+            // Frets and nut
+            for fret in 0...fretCount {
+                var line = Path()
+                line.move(to: CGPoint(x: fretX(fret), y: y(0)))
+                line.addLine(to: CGPoint(x: fretX(fret), y: y(5)))
+                ctx.stroke(line, with: .color(.secondary.opacity(fret == 0 ? 0.9 : 0.4)), lineWidth: fret == 0 ? 3 : 1)
+            }
+
+            // Strings, thicker towards the low E
+            for string in 0..<6 {
+                var line = Path()
+                line.move(to: CGPoint(x: nutX, y: y(string)))
+                line.addLine(to: CGPoint(x: fretX(fretCount), y: y(string)))
+                ctx.stroke(line, with: .color(.secondary.opacity(0.6)), lineWidth: 0.8 + CGFloat(string) * 0.3)
+            }
+
+            // Scale notes
+            let root = pitchClasses.first
+            let radius = min(stringGap, fretWidth) * 0.42
+            for string in 0..<6 {
+                for fret in 0...fretCount {
+                    let pc = (openStrings[string] + fret) % 12
+                    guard pitchClasses.contains(pc) else { continue }
+                    let cx = fret == 0 ? nutX - radius - 5 : fretX(fret) - fretWidth / 2
+                    let rect = CGRect(x: cx - radius, y: y(string) - radius, width: radius * 2, height: radius * 2)
+                    let isRoot = pc == root
+                    ctx.fill(Path(ellipseIn: rect), with: .color(isRoot ? .accentColor : Color(nsColor: .windowBackgroundColor)))
+                    ctx.stroke(Path(ellipseIn: rect), with: .color(.accentColor), lineWidth: 1.5)
+                    ctx.draw(Text(Note.name(pc, flats: flats))
+                        .font(.system(size: radius * 0.95, weight: .semibold))
+                        .foregroundColor(isRoot ? .white : .primary),
+                        at: CGPoint(x: cx, y: y(string)))
+                }
+            }
+        }
+        .frame(height: 168)
+    }
+}

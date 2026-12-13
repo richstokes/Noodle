@@ -1,0 +1,7 @@
+.build/
+dist/
+.DS_Store
+eval/previews/
+eval/billboard/
+eval/.venv/
+eval/features/
