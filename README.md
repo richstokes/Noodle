@@ -5,8 +5,8 @@
 Mac app that watches what Spotify or Apple Music is playing and shows the key, tempo, scales to improvise with and the chords in that key. The scale is drawn on a guitar fretboard, or on a piano keyboard.
 
 <p>
-  <img src="screenshots/learning-to-fly.png" width="420" alt="Noodle showing Learning to Fly in G major">
-  <img src="screenshots/darker-still.png" width="420" alt="Noodle showing Darker Still in A minor">
+  <img src="screenshots/guitar.png" width="420" alt="Noodle showing Separate Ways in E minor on the guitar neck">
+  <img src="screenshots/piano.png" width="420" alt="Noodle showing the same scale on a piano keyboard">
 </p>
 
 ## Install
