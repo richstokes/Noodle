@@ -243,8 +243,10 @@ struct ReportView: View {
                     keyMenu
                 }
                 Text(key.name).font(.system(size: 26, weight: .semibold))
-                Text("Relative: \(key.relative.name) (same notes)")
-                    .font(.caption).foregroundStyle(.secondary)
+                Button("Relative: \(key.relative.name) (same notes)") { model.setKey(key.relative) }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Switch to \(key.relative.name). Remembered for this song.")
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("TEMPO").font(.caption2).foregroundStyle(.secondary)
