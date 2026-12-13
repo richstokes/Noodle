@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.4 - 2026-12-12
+
 - Phrygian and Lydian are now only shown for songs annotated that way. Guessed from audio they were wrong about 6 times in 7
 - Dorian and Mixolydian guesses are worded as "worth a try", since they're right about 1 time in 3
 
