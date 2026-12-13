@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.2 - 2026-12-12
+
 - Apple Music support: works the same as Spotify (track changes, lookup, preview clips, live listening). Whichever player starts playing takes over the window. Track detection is tested with simulated notifications; live listening hasn't been tried against the real Music app yet
 
 ## 0.1.1 - 2026-12-12
