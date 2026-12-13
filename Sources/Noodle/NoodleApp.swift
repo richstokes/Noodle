@@ -13,6 +13,8 @@ struct NoodleApp: App {
         }
         .defaultSize(width: 680, height: 820)
         .windowResizability(.contentMinSize)
+
+        Settings { SettingsView() }
     }
 }
 
@@ -54,6 +56,8 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                         .help("Hearing the song as \(model.source.rawValue) plays it. The result firms up as more of the song goes by.")
                 }
+                SettingsLink { Label("Settings", systemImage: "gearshape") }
+                    .help("Choose scales to always show")
                 Button { model.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                     .help("Check what's playing")
                 Button { model.reanalyze() } label: { Label("Re-analyse", systemImage: "waveform.badge.magnifyingglass") }
@@ -93,6 +97,55 @@ struct ContentView: View {
 
 }
 
+/// The scales the user always wants to see, stored as a comma-separated list.
+enum PinnedScales {
+    static let key = "pinnedScales"
+    static func decode(_ s: String) -> [ScaleKind] {
+        let chosen = Set(s.split(separator: ",").compactMap { ScaleKind(rawValue: String($0)) })
+        return ScaleKind.allCases.filter(chosen.contains)        // keep a steady order
+    }
+    static func encode(_ kinds: Set<ScaleKind>) -> String {
+        ScaleKind.allCases.filter(kinds.contains).map(\.rawValue).joined(separator: ",")
+    }
+}
+
+struct SettingsView: View {
+    @AppStorage(PinnedScales.key) private var stored = ""
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(ScaleKind.allCases.filter(\.isMinor)) { toggle($0) }
+            } header: {
+                Text("Always show in minor keys")
+            }
+            Section {
+                ForEach(ScaleKind.allCases.filter { !$0.isMinor }) { toggle($0) }
+            } header: {
+                Text("Always show in major keys")
+            } footer: {
+                Text("Pinned scales go to the top of \"Scales to try\" for every song, so the first one is what the fretboard shows. This only changes what you see. It doesn't affect how the key is worked out.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 380)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func toggle(_ kind: ScaleKind) -> some View {
+        Toggle(kind.label.prefix(1).uppercased() + kind.label.dropFirst(), isOn: Binding(
+            get: { PinnedScales.decode(stored).contains(kind) },
+            set: { on in
+                var set = Set(PinnedScales.decode(stored))
+                if on { set.insert(kind) } else { set.remove(kind) }
+                stored = PinnedScales.encode(set)
+            }))
+    }
+}
+
 /// A subtle rounded panel that groups one section of the window.
 private struct Card: ViewModifier {
     func body(content: Content) -> some View {
@@ -121,10 +174,12 @@ struct ReportView: View {
     /// Show one position of the scale only; remembered between launches.
     @AppStorage("onePosition") private var onePosition = false
     @AppStorage("showDetails") private var showDetails = false
+    @AppStorage(PinnedScales.key) private var pinnedScales = ""
 
     private var suggestions: [ScaleSuggestion] { 
         // The annotated mode only applies while the annotated key is the one showing.
-        Theory.suggestions(for: key, chroma: analysis.chroma, known: model.known.flatMap { $0.key == key ? $0.mode : nil })
+        let detected = Theory.suggestions(for: key, chroma: analysis.chroma, known: model.known.flatMap { $0.key == key ? $0.mode : nil })
+        return Theory.applying(pinned: PinnedScales.decode(pinnedScales), to: detected, key: key)
     }
     private var selectedScale: ScaleSuggestion? {
         suggestions.first { $0.id == selectedScaleID } ?? suggestions.first

@@ -4,7 +4,7 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- Settings (⌘, or the gear in the toolbar): pin scales you always want to see. Pinned scales go to the top of "Scales to try" for every song in a matching key, so the first one is what the fretboard shows. Display only; it doesn't touch key detection
 
 ## 0.1.5 - 2026-12-12
 

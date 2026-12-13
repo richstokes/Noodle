@@ -78,7 +78,93 @@ public enum ScaleMode: Int, Sendable {
     public var isModal: Bool { self != .major && self != .minor }
 }
 
+/// Every scale the app can show, for the "always show" list in Settings.
+public enum ScaleKind: String, CaseIterable, Sendable, Identifiable {
+    case minorPentatonic, blues, naturalMinor, dorian, phrygian, harmonicMinor
+    case majorPentatonic, major, mixolydian, lydian
+
+    public var id: String { rawValue }
+
+    /// Whether it belongs to minor keys (otherwise major keys).
+    public var isMinor: Bool {
+        switch self {
+        case .minorPentatonic, .blues, .naturalMinor, .dorian, .phrygian, .harmonicMinor: return true
+        default: return false
+        }
+    }
+
+    /// Name as it follows the root note, e.g. "harmonic minor" in "A harmonic minor".
+    public var label: String {
+        switch self {
+        case .minorPentatonic: return "minor pentatonic"
+        case .blues: return "blues"
+        case .naturalMinor: return "natural minor"
+        case .dorian: return "Dorian"
+        case .phrygian: return "Phrygian"
+        case .harmonicMinor: return "harmonic minor"
+        case .majorPentatonic: return "major pentatonic"
+        case .major: return "major"
+        case .mixolydian: return "Mixolydian"
+        case .lydian: return "Lydian"
+        }
+    }
+
+    var type: ScaleType {
+        switch self {
+        case .minorPentatonic: return .minorPentatonic
+        case .blues: return .blues
+        case .naturalMinor: return .naturalMinor
+        case .dorian: return .dorian
+        case .phrygian: return .phrygian
+        case .harmonicMinor: return .harmonicMinor
+        case .majorPentatonic: return .majorPentatonic
+        case .major: return .major
+        case .mixolydian: return .mixolydian
+        case .lydian: return .lydian
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .minorPentatonic: return "Five notes, hard to go wrong"
+        case .blues: return "Minor pentatonic plus the b5"
+        case .naturalMinor: return "Full seven-note minor scale"
+        case .dorian: return "Natural minor with a raised 6th"
+        case .phrygian: return "Natural minor with a b2"
+        case .harmonicMinor: return "Natural minor with a raised 7th"
+        case .majorPentatonic: return "Five notes, hard to go wrong"
+        case .major: return "Full seven-note major scale"
+        case .mixolydian: return "Major scale with a b7"
+        case .lydian: return "Major scale with a #4"
+        }
+    }
+}
+
 public enum Theory {
+    /// Puts the user's pinned scales at the top of the suggestions for `key`.
+    /// A pinned scale the app wouldn't have suggested is added, marked as pinned;
+    /// one it would have is just moved up. Pins for the other kind of key
+    /// (major scales in a minor key and the reverse) are left out.
+    public static func applying(pinned: [ScaleKind], to suggestions: [ScaleSuggestion], key: MusicalKey) -> [ScaleSuggestion] {
+        var rest = suggestions
+        var top: [ScaleSuggestion] = []
+        for kind in pinned where kind.isMinor == key.isMinor {
+            let name = "\(key.tonicName) \(kind.label)"
+            if let i = rest.firstIndex(where: { $0.name == name }) {
+                top.append(rest.remove(at: i))
+            } else if !top.contains(where: { $0.name == name }) {
+                let flats = kind == .phrygian ? true : kind == .lydian ? false : key.prefersFlats
+                top.append(ScaleSuggestion(
+                    name: name,
+                    notes: kind.type.intervals.map { Note.name(key.tonic + $0, flats: kind == .blues && $0 == 6 ? true : flats) },
+                    pitchClasses: pcs(kind.type, root: key.tonic),
+                    tip: "\(kind.summary). Pinned in Settings; the song itself didn't call for it"
+                ))
+            }
+        }
+        return top + rest
+    }
+
     static func pcs(_ scale: ScaleType, root: Int) -> [Int] {
         scale.intervals.map { (($0 + root) % 12 + 12) % 12 }
     }
