@@ -2,7 +2,7 @@
 
 # Noodle
 
-Mac app that watches what Spotify is playing and shows the key, tempo, scales to improvise with and the chords in that key. The scale is drawn on a guitar fretboard, or on a piano keyboard if you flip the Guitar / Piano switch (it remembers which you picked).
+Mac app that watches what Spotify is playing and shows the key, tempo, scales to improvise with and the chords in that key. The scale is drawn on a guitar fretboard, or on a piano keyboard.
 
 <p>
   <img src="screenshots/learning-to-fly.png" width="420" alt="Noodle showing Learning to Fly in G major">
