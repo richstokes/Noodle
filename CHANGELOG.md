@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.3 - 2026-12-12
+
 - Known songs now show the mode people annotated them in (Dorian, Mixolydian, Phrygian, Lydian, harmonic minor), listed first
 - Phrygian and Lydian added as scales, suggested when their characteristic note stands out in the audio
 
