@@ -32,6 +32,17 @@ final class AppModel: ObservableObject {
     @Published private(set) var captureProblem: String?
 
     private let watcher = SpotifyWatcher()
+    private let musicWatcher = MusicWatcher()
+
+    /// The player the current song is coming from.
+    enum Source: String {
+        case spotify = "Spotify"
+        case appleMusic = "Apple Music"
+
+        /// Bundle ID prefix of the processes whose audio to listen to.
+        var bundlePrefix: String { self == .spotify ? "com.spotify.client" : "com.apple.Music" }
+    }
+    @Published private(set) var source = Source.spotify
     private let tap = SpotifyTap()
     private let cache = ReportCache()
     private let corrections = CorrectionStore()
@@ -45,11 +56,13 @@ final class AppModel: ObservableObject {
     private let maxLiveSeconds = 900.0
 
     init() {
-        watcher.onChange = { [weak self] in self?.apply($0) }
+        watcher.onChange = { [weak self] in self?.route($0, from: .spotify) }
+        musicWatcher.onChange = { [weak self] in self?.route($0, from: .appleMusic) }
         tap.onChunk = { [weak self] chunk in
             Task { @MainActor in self?.receive(chunk) }
         }
         watcher.start()
+        musicWatcher.start()
         // Spotify can quit and relaunch, or the output device can change; if a song
         // is playing and the tap has gone quiet, rebuild it.
         watchdog = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -68,7 +81,42 @@ final class AppModel: ObservableObject {
     var tempoScale: Double { correction.tempoScale ?? 1 }
     var activeBPM: Double? { report.map { $0.analysis.bpm * tempoScale } }
 
-    func refresh() { watcher.refresh() }
+    func refresh() {
+        watcher.refresh()
+        musicWatcher.refresh()
+    }
+
+    /// Two players, one window. A player that starts playing takes over; news
+    /// from the other one is ignored unless the current one has nothing on.
+    private func route(_ status: SpotifyWatcher.Status, from sender: Source) {
+        var isPlaying = false
+        if case .playing(_, let isPaused) = status { isPlaying = !isPaused }
+        var hasTrack = false
+        if case .playing = status { hasTrack = true }
+
+        if sender == source {
+            if hasTrack {
+                apply(status)
+            } else if case .playing = other(of: sender) {
+                // This player went quiet but the other has a song up: hand over.
+                switchTo(sender == .spotify ? .appleMusic : .spotify)
+            } else {
+                apply(status)
+            }
+        } else if isPlaying || (hasTrack && track == nil) {
+            switchTo(sender, status: status)
+        }
+    }
+
+    private func other(of sender: Source) -> SpotifyWatcher.Status {
+        sender == .spotify ? MusicWatcher.queryViaAppleScript() : SpotifyWatcher.queryViaAppleScript()
+    }
+
+    private func switchTo(_ new: Source, status: SpotifyWatcher.Status? = nil) {
+        source = new
+        tap.stop()          // it is tied to the old player's processes
+        apply(status ?? (new == .spotify ? SpotifyWatcher.queryViaAppleScript() : MusicWatcher.queryViaAppleScript()))
+    }
 
     func reanalyze() {
         guard let track else { return }
@@ -104,11 +152,11 @@ final class AppModel: ObservableObject {
     private func apply(_ status: SpotifyWatcher.Status) {
         switch status {
         case .notRunning:
-            clear("Spotify isn't running")
+            clear("Play something in Spotify or Apple Music")
         case .stopped:
-            clear("Nothing playing in Spotify")
+            clear("Nothing playing in Spotify or Apple Music")
         case .needsPermission:
-            clear("Allow Noodle to control Spotify in System Settings → Privacy & Security → Automation, then hit refresh. Or just skip to the next song.")
+            clear("Allow Noodle to control \(source.rawValue) in System Settings → Privacy & Security → Automation, then hit refresh. Or just skip to the next song.")
         case .playing(let t, let isPaused):
             paused = isPaused
             if t.id != track?.id {
@@ -145,7 +193,7 @@ final class AppModel: ObservableObject {
 
     private func updateCapture() {
         let wanted = track != nil && !paused && !isAd
-        if wanted && !tap.isRunning { tap.start() }
+        if wanted && !tap.isRunning { tap.start(bundlePrefix: source.bundlePrefix) }
         tap.setCapturing(wanted)
         if !wanted { listening = false }
     }
@@ -153,11 +201,11 @@ final class AppModel: ObservableObject {
     private func checkTap() {
         guard track != nil, !paused, !isAd else { return }
         if !tap.isRunning {
-            tap.start()
+            tap.start(bundlePrefix: source.bundlePrefix)
             tap.setCapturing(true)
         } else if tap.secondsSinceAudio() > 8 {
             tap.stop()
-            tap.start()
+            tap.start(bundlePrefix: source.bundlePrefix)
             tap.setCapturing(true)
         }
     }
@@ -206,7 +254,7 @@ final class AppModel: ObservableObject {
             silentChunks += 1
             listening = false
             if silentChunks >= 2 {
-                captureProblem = "Can't hear Spotify. Allow Noodle under System Settings → Privacy & Security → Screen & System Audio Recording (System Audio Recording Only), or check Spotify isn't muted."
+                captureProblem = "Can't hear \(source.rawValue). Allow Noodle under System Settings → Privacy & Security → Screen & System Audio Recording (System Audio Recording Only), or check \(source.rawValue) isn't muted."
             }
             return
         }

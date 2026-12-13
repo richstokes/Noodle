@@ -91,4 +91,4 @@ Label sources:
 - The accuracy numbers above are for preview clips only. The live listening is not measured: there's no labelled set of full tracks to score it on. Fed through in 20s pieces, the preview clips score about the same as analysed whole, so the path works, but how much hearing the whole song helps is unknown
 - Riff-based rock that's neither cleanly major nor minor (Back in Black, Let's Go Crazy) is still shaky
 - Songs with no preview on Deezer or iTunes only get analysed from live listening, so nothing shows for the first 20 seconds
-- Only works with the Spotify desktop app. Spotify in a browser and YouTube don't send the track-change notification
+- Only works with the Spotify desktop app and Apple Music. Browsers (Spotify web, YouTube) don't send a track-change notification, and macOS's system-wide now-playing info isn't readable by ordinary apps

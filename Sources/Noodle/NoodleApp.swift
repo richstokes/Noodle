@@ -88,10 +88,10 @@ struct ContentView: View {
             if model.paused {
                 Image(systemName: "pause.fill").foregroundStyle(.secondary)
             } else if model.listening {
-                Label("Listening to Spotify", systemImage: "waveform")
+                Label("Listening to \(model.source.rawValue)", systemImage: "waveform")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .help("Hearing the song as Spotify plays it. The result firms up as more of the song goes by.")
+                    .help("Hearing the song as \(model.source.rawValue) plays it. The result firms up as more of the song goes by.")
             }
         }
     }

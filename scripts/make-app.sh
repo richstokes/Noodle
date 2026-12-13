@@ -34,9 +34,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSMinimumSystemVersion</key><string>14.4</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>Noodle listens to the song Spotify is playing to work out its key and tempo. Nothing is recorded or saved.</string>
+    <string>Noodle listens to the song Spotify or Apple Music is playing to work out its key and tempo. Nothing is recorded or saved.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Noodle reads the song Spotify is playing so it can show its key and tempo.</string>
+    <string>Noodle reads the song Spotify or Apple Music is playing so it can show its key and tempo.</string>
 </dict>
 </plist>
 PLIST

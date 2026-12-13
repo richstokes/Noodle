@@ -2,7 +2,7 @@
 
 # Noodle
 
-Mac app that watches what Spotify is playing and shows the key, tempo, scales to improvise with and the chords in that key. The scale is drawn on a guitar fretboard, or on a piano keyboard.
+Mac app that watches what Spotify or Apple Music is playing and shows the key, tempo, scales to improvise with and the chords in that key. The scale is drawn on a guitar fretboard, or on a piano keyboard.
 
 <p>
   <img src="screenshots/learning-to-fly.png" width="420" alt="Noodle showing Learning to Fly in G major">
@@ -11,16 +11,16 @@ Mac app that watches what Spotify is playing and shows the key, tempo, scales to
 
 ## Install
 
-Download [Noodle.dmg](https://github.com/richstokes/Noodle/releases/latest/download/Noodle.dmg) from the latest release, open it and drag Noodle into Applications. Needs macOS 14.4+ (Apple Silicon or Intel) and the Spotify desktop app.
+Download [Noodle.dmg](https://github.com/richstokes/Noodle/releases/latest/download/Noodle.dmg) from the latest release, open it and drag Noodle into Applications. Needs macOS 14.4+ (Apple Silicon or Intel) and the Spotify desktop app or Apple Music.
 
 macOS asks for two permissions:
 
-- Control Spotify: only used to read the song already playing at startup
-- System audio recording: lets it hear the song as Spotify plays it. Spotify's output only, never the microphone, and nothing is written to disk
+- Control Spotify / Music: only used to read the song already playing at startup
+- System audio recording: lets it hear the song as it plays. The player's output only, never the microphone, and nothing is written to disk
 
 ## Using it
 
-Play something in Spotify. Noodle shows the key and tempo within a couple of seconds and firms them up as the song plays.
+Play something in Spotify or Apple Music. Whichever one is playing takes over the window. Noodle shows the key and tempo within a couple of seconds and firms them up as the song plays.
 
 - Click a scale to see it on the fretboard. The neck scrolls sideways up to fret 24
 - Guitar / Piano swaps the fretboard for a keyboard
@@ -30,9 +30,9 @@ Play something in Spotify. Noodle shows the key and tempo within a couple of sec
 
 ## How it works
 
-1. Spotify's desktop app announces each track change, so Noodle knows the title and artist. No Spotify API or login
+1. Spotify's desktop app and Apple Music both announce each track change, so Noodle knows the title and artist. No API or login
 2. If people have already worked the song out by hand, Noodle uses their key. It carries a table of ~14,000 songs from Hooktheory for this
-3. Otherwise two small neural networks work out the key and tempo from audio: first from the free 30 second previews on Deezer and iTunes, then from Spotify's own output while the song plays
+3. Otherwise two small neural networks work out the key and tempo from audio: first from the free 30 second previews on Deezer and iTunes, then from the player's own output while the song plays
 4. Scales, chords and the fretboard are plain music theory worked out from the key
 
 The networks are tiny (about 2 MB), run on your Mac, and need no API key. The only network traffic is the Deezer/iTunes lookups.
