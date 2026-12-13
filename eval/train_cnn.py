@@ -116,6 +116,7 @@ def main():
     ap.add_argument("--export", help="write weights to this file for the Swift app")
     ap.add_argument("--save-logits", help="save held-out logits (npz) for ensembling experiments")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--test-only", nargs="*", default=[], help="sets to score on their held-out 20% without training on them")
     ap.add_argument("--fraction", type=float, default=1.0, help="train on this share of the training songs (learning curve)")
     a = ap.parse_args()
 
@@ -124,14 +125,14 @@ def main():
     dev = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
 
     songs, ys, src, test_mask = [], [], [], []
-    for name in a.sets:
+    for name in a.sets + a.test_only:
         s, y, _ = load_spec(name)
         split = np.random.default_rng(42).permutation(len(y))  # same split every run
         held = np.zeros(len(y), bool)
         held[split[: len(y) // 5]] = True
         songs += s; ys += list(y); src += [name] * len(y); test_mask += list(held)
     y = np.array(ys); src = np.array(src); test_mask = np.array(test_mask)
-    train_idx = np.arange(len(y)) if a.all else np.where(~test_mask)[0]
+    train_idx = np.arange(len(y)) if a.all else np.where(~test_mask & ~np.isin(src, a.test_only))[0]
     if a.fraction < 1:
         train_idx = np.random.default_rng(7).permutation(train_idx)[: int(len(train_idx) * a.fraction)]
     test_idx = np.where(test_mask)[0]
@@ -147,7 +148,7 @@ def main():
         logits = predict(model, [songs[i] for i in test_idx], dev)
         pred = logits.argmax(1)
         line = ""
-        for name in a.sets:
+        for name in a.sets + a.test_only:
             m = src[test_idx] == name
             if m.sum():
                 c, mirex = summarize(pred[m], y[test_idx][m])

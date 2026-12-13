@@ -1,0 +1,57 @@
+import Foundation
+
+/// A song whose key people have worked out by hand.
+public struct KnownSong: Sendable {
+    public let key: MusicalKey
+    /// Beats per minute from the annotators' beat alignment, if they agree.
+    public let bpm: Double?
+    /// How many annotated sections of the song are in `key`, out of how many exist.
+    /// Fewer than all means some part of the song (often the chorus or solo) changes key.
+    public let agreeing: Int
+    public let sections: Int
+}
+
+/// Human-annotated keys for ~14,000 songs, from the Hooktheory dataset
+/// (CC BY-NC-SA 3.0). When a song is in here this beats anything worked out
+/// from the audio, so the app uses it first and the networks as the fallback.
+public final class KnownKeys: @unchecked Sendable {
+    public static let shared = KnownKeys()
+
+    private var songs: [String: KnownSong] = [:]
+
+    private init() {
+        for line in KnownKeysData.tsv.split(separator: "\n") {
+            let p = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard p.count == 6, let k = Int(p[2]), let bpm = Double(p[3]), let agree = Int(p[4]), let n = Int(p[5]) else { continue }
+            songs["\(p[0])\t\(p[1])"] = KnownSong(key: MusicalKey(tonic: k % 12, isMinor: k >= 12),
+                                                bpm: bpm > 0 ? bpm : nil, agreeing: agree, sections: n)
+        }
+    }
+
+    public var count: Int { songs.count }
+
+    /// Exact match on tidied-up names, trying the usual spelling variants
+    /// (with and without "The", "&" as "and", remaster/live suffixes removed).
+    public func lookup(artist: String, title: String) -> KnownSong? {
+        let artists = [artist, Fuzzy.primaryArtist(artist)].flatMap(Self.slugs)
+        let titles = [title, Fuzzy.cleanTitle(title)].flatMap(Self.slugs)
+        for a in artists {
+            let short = a.hasPrefix("the-") ? String(a.dropFirst(4)) : a
+            for t in titles {
+                if let s = songs["\(a)\t\(t)"] ?? songs["\(short)\t\(t)"] ?? songs["the-\(short)\t\(t)"] { return s }
+            }
+        }
+        return nil
+    }
+
+    /// "Guns N' Roses" -> ["guns-n-roses"]; "Simon & Garfunkel" -> with "and" and without.
+    static func slugs(_ s: String) -> [String] {
+        let plain = s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+            .replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "’", with: "")
+        func slug(_ t: String) -> String {
+            t.split(whereSeparator: { !($0.isASCII && ($0.isLetter || $0.isNumber)) }).joined(separator: "-")
+        }
+        let variants = [slug(plain.replacingOccurrences(of: "&", with: " and ")), slug(plain)]
+        return variants.filter { !$0.isEmpty }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+    }
+}

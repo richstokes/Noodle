@@ -109,7 +109,7 @@ struct ReportView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             keyAndTempo
-            if analysis.keyConfidence < 0.5 && model.correction.key == nil { alternatives }
+            if analysis.keyConfidence < 0.5 && model.correction.key == nil && model.known == nil { alternatives }
             if abs(analysis.tuningCents) > 30 {
                 Label(String(format: "Recording is ~%.0f cents %@ concert pitch. You may need to retune to play along.",
                              abs(analysis.tuningCents), analysis.tuningCents > 0 ? "sharp of" : "flat of"),
@@ -150,13 +150,23 @@ struct ReportView: View {
         }
         return "Based on " + parts.joined(separator: " + ")
             + String(format: " · %.0f%% confident in %@", analysis.keyConfidence * 100, analysis.key.name)
+            + knownNote
+    }
+
+    /// Says so when the key shown came from the annotated-songs table, not the audio.
+    private var knownNote: String {
+        guard let known = model.known else { return "" }
+        var note = "\nKey is from Hooktheory, where people have worked this song out by hand"
+        if known.key != analysis.key { note += " (the audio alone suggested \(analysis.key.name))" }
+        if known.agreeing < known.sections { note += ". Some sections change key" }
+        return note
     }
 
     /// Pick any key by hand. The choice is saved for this song.
     private var keyMenu: some View {
         Menu {
             if model.correction.key != nil {
-                Button("Use detected (\(analysis.key.name))") { model.setKey(nil) }
+                Button("Use detected (\((model.detectedKey ?? analysis.key).name))") { model.setKey(nil) }
                 Divider()
             }
             ForEach([false, true], id: \.self) { minor in

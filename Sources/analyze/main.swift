@@ -139,6 +139,18 @@ if args.first == "--fetch", args.count >= 2 {
                                             liveChunkSeconds: option("--chunks").flatMap(Double.init)).analysis()
         lock.lock(); results[i] = a; lock.unlock()
     }
+    // --known uses the annotated key when the song is in the lookup table,
+    // which is what the app does.
+    var knownHits = 0
+    if args.contains("--known") {
+        for i in items.indices {
+            guard var a = results[i], let k = KnownKeys.shared.lookup(artist: items[i].artist, title: items[i].title) else { continue }
+            knownHits += 1
+            a.key = k.key
+            results[i] = a
+        }
+        print("\(knownHits) of \(items.count) songs found in the lookup table")
+    }
 
     var tally: [String: Int] = [:]
     var tempoOK = 0, tempoOctave = 0, tempoN = 0, n = 0, keyN = 0

@@ -24,6 +24,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var paused = false
     @Published private(set) var phase: Phase = .idle("Starting up…")
     @Published private(set) var correction = Correction()
+    /// Set when people have already worked out this song's key by hand.
+    @Published private(set) var known: KnownSong?
     /// Live audio from Spotify is arriving for the current song.
     @Published private(set) var listening = false
     /// Set when the audio tap gives nothing but silence while a song plays.
@@ -60,7 +62,8 @@ final class AppModel: ObservableObject {
         return nil
     }
 
-    var detectedKey: MusicalKey? { report?.analysis.key }
+    /// The annotated key when the song is a known one, otherwise what the audio says.
+    var detectedKey: MusicalKey? { known?.key ?? report?.analysis.key }
     var activeKey: MusicalKey? { correction.key ?? detectedKey }
     var tempoScale: Double { correction.tempoScale ?? 1 }
     var activeBPM: Double? { report.map { $0.analysis.bpm * tempoScale } }
@@ -110,6 +113,7 @@ final class AppModel: ObservableObject {
             paused = isPaused
             if t.id != track?.id {
                 track = t
+                known = KnownKeys.shared.lookup(artist: t.artist, title: t.title)
                 correction = Correction()
                 pendingChunks.removeAll()
                 silentChunks = 0
@@ -128,6 +132,7 @@ final class AppModel: ObservableObject {
     private func clear(_ message: String) {
         work?.cancel()
         track = nil
+        known = nil
         paused = false
         listening = false
         correction = Correction()
