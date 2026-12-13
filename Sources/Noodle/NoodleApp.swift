@@ -124,7 +124,7 @@ struct SettingsView: View {
             } header: {
                 Text("Always show in major keys")
             } footer: {
-                Text("Pinned scales go to the top of \"Scales to try\" for every song, so the first one is what the fretboard shows. This only changes what you see. It doesn't affect how the key is worked out.")
+                Text("Pinned scales are always listed under \"Scales to try\", after the ones the song suggests. Click one to show it on the fretboard. This only changes what you see. It doesn't affect how the key is worked out.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

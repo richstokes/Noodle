@@ -141,28 +141,25 @@ public enum ScaleKind: String, CaseIterable, Sendable, Identifiable {
 }
 
 public enum Theory {
-    /// Puts the user's pinned scales at the top of the suggestions for `key`.
-    /// A pinned scale the app wouldn't have suggested is added, marked as pinned;
-    /// one it would have is just moved up. Pins for the other kind of key
-    /// (major scales in a minor key and the reverse) are left out.
+    /// Makes sure the user's pinned scales are in the suggestions for `key`.
+    /// A pinned scale the app wouldn't have suggested is added at the end, marked
+    /// as pinned; one it would have stays where it is. The order and the first
+    /// (default) scale are never changed. Pins for the other kind of key (major
+    /// scales in a minor key and the reverse) are left out.
     public static func applying(pinned: [ScaleKind], to suggestions: [ScaleSuggestion], key: MusicalKey) -> [ScaleSuggestion] {
-        var rest = suggestions
-        var top: [ScaleSuggestion] = []
+        var out = suggestions
         for kind in pinned where kind.isMinor == key.isMinor {
             let name = "\(key.tonicName) \(kind.label)"
-            if let i = rest.firstIndex(where: { $0.name == name }) {
-                top.append(rest.remove(at: i))
-            } else if !top.contains(where: { $0.name == name }) {
-                let flats = kind == .phrygian ? true : kind == .lydian ? false : key.prefersFlats
-                top.append(ScaleSuggestion(
-                    name: name,
-                    notes: kind.type.intervals.map { Note.name(key.tonic + $0, flats: kind == .blues && $0 == 6 ? true : flats) },
-                    pitchClasses: pcs(kind.type, root: key.tonic),
-                    tip: "\(kind.summary). Pinned in Settings; the song itself didn't call for it"
-                ))
-            }
+            guard !out.contains(where: { $0.name == name }) else { continue }
+            let flats = kind == .phrygian ? true : kind == .lydian ? false : key.prefersFlats
+            out.append(ScaleSuggestion(
+                name: name,
+                notes: kind.type.intervals.map { Note.name(key.tonic + $0, flats: kind == .blues && $0 == 6 ? true : flats) },
+                pitchClasses: pcs(kind.type, root: key.tonic),
+                tip: "\(kind.summary). Pinned in Settings"
+            ))
         }
-        return top + rest
+        return out
     }
 
     static func pcs(_ scale: ScaleType, root: Int) -> [Int] {
