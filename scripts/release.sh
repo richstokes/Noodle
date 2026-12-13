@@ -47,10 +47,24 @@ if (( ! DRY_RUN )); then
     gh auth status >/dev/null 2>&1 || die "gh is not logged in"
     xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 \
         || die "no notarytool profile '$NOTARY_PROFILE' (see setup notes at the top of this script)"
-    [[ "$(git branch --show-current)" == main ]] || die "not on main"
-    [[ -z "$(git status --porcelain --untracked-files=no)" ]] || die "uncommitted changes; commit or stash them first"
+fi
+
+# Always release what's pushed to origin/main, built in a throwaway worktree so
+# uncommitted or unpushed local work can't leak into a release.
+if [[ -z "${NOODLE_RELEASE_WORKTREE:-}" ]]; then
     git fetch -q origin main --tags
-    [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || die "main isn't in sync with origin/main; pull/push first"
+    WT=$(mktemp -d)/noodle-release
+    git worktree add -q --detach "$WT" origin/main
+    cleanup() { git worktree remove --force "$WT" 2>/dev/null || true; }
+    trap cleanup EXIT
+    # Reuse the main checkout's build cache so the release doesn't compile from scratch.
+    [[ -d .build ]] && cp -Rc .build "$WT/.build" 2>/dev/null || true
+    echo "Building origin/main ($(git rev-parse --short origin/main)) in $WT"
+    status=0
+    NOODLE_RELEASE_WORKTREE=1 SIGN_ID="$SIGN_ID" "$WT/scripts/release.sh" "$@" || status=$?
+    mkdir -p dist
+    [[ -f "$WT/dist/Noodle.dmg" ]] && cp "$WT/dist/Noodle.dmg" dist/Noodle.dmg
+    exit $status
 fi
 
 # --- Version ---------------------------------------------------------------
