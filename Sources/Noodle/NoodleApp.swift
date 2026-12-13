@@ -28,22 +28,39 @@ struct ContentView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header.padding(16)
-            Divider()
-            // The middle scrolls when the window is short; header and footer stay put.
-            GeometryReader { geo in
-                ScrollView(.vertical) {
-                    content(wide: geo.size.width >= 900)
-                        .padding(16)
-                        .frame(maxWidth: 1400, alignment: .leading)
-                        .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
-                }
+        // The content scrolls when the window is short.
+        GeometryReader { geo in
+            ScrollView(.vertical) {
+                content(wide: geo.size.width >= 900)
+                    .padding(16)
+                    .frame(maxWidth: 1400, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
             }
-            Divider()
-            footer.padding(.horizontal, 16).padding(.vertical, 10)
         }
         .frame(minWidth: 480, minHeight: 420)
+        // The song lives in the title bar, with the actions beside it.
+        .navigationTitle(model.track?.title ?? "Noodle")
+        .navigationSubtitle(model.track?.artist ?? "")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                if model.paused {
+                    Label("Paused", systemImage: "pause.fill")
+                        .labelStyle(.titleAndIcon)
+                        .foregroundStyle(.secondary)
+                } else if model.listening {
+                    Label("Listening to \(model.source.rawValue)", systemImage: "waveform")
+                        .labelStyle(.titleAndIcon)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help("Hearing the song as \(model.source.rawValue) plays it. The result firms up as more of the song goes by.")
+                }
+                Button { model.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                    .help("Check what's playing")
+                Button { model.reanalyze() } label: { Label("Re-analyse", systemImage: "waveform.badge.magnifyingglass") }
+                    .help("Forget what's been heard of this song and analyse it again")
+                    .disabled(model.track == nil)
+            }
+        }
     }
 
     @ViewBuilder
@@ -74,38 +91,20 @@ struct ContentView: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.track?.title ?? "Noodle")
-                    .font(.headline)
-                    .lineLimit(2)
-                if let artist = model.track?.artist {
-                    Text(artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            Spacer()
-            if model.paused {
-                Image(systemName: "pause.fill").foregroundStyle(.secondary)
-            } else if model.listening {
-                Label("Listening to \(model.source.rawValue)", systemImage: "waveform")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .help("Hearing the song as \(model.source.rawValue) plays it. The result firms up as more of the song goes by.")
-            }
-        }
-    }
+}
 
-    private var footer: some View {
-        HStack {
-            Button("Refresh") { model.refresh() }
-            if model.track != nil {
-                Button("Re-analyse") { model.reanalyze() }
-            }
-        }
-        .buttonStyle(.borderless)
-        .font(.callout)
+/// A subtle rounded panel that groups one section of the window.
+private struct Card: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
     }
+}
+
+extension View {
+    fileprivate func card() -> some View { modifier(Card()) }
 }
 
 struct ReportView: View {
@@ -121,6 +120,7 @@ struct ReportView: View {
     @AppStorage("instrument") private var instrument = "guitar"
     /// Show one position of the scale only; remembered between launches.
     @AppStorage("onePosition") private var onePosition = false
+    @AppStorage("showDetails") private var showDetails = false
 
     private var suggestions: [ScaleSuggestion] { 
         // The annotated mode only applies while the annotated key is the one showing.
@@ -132,20 +132,21 @@ struct ReportView: View {
 
     var body: some View {
         if wide {
-            HStack(alignment: .top, spacing: 28) {
-                VStack(alignment: .leading, spacing: 14) { summary; fretboard; notes }
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 12) { summary; fretboard; details }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 14) { scales; chords }
-                    .frame(width: 340, alignment: .leading)
+                VStack(alignment: .leading, spacing: 12) { scales.card(); chords.card() }
+                    .frame(width: 360, alignment: .leading)
             }
         } else {
-            VStack(alignment: .leading, spacing: 14) { summary; fretboard; scales; chords; notes }
+            VStack(alignment: .leading, spacing: 12) { summary; fretboard; scales.card(); chords.card(); details }
         }
     }
 
-    @ViewBuilder private var summary: some View {
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 12) {
             keyAndTempo
-            if analysis.keyConfidence < 0.5 && model.correction.key == nil && model.known == nil { alternatives }
+            if analysis.keyConfidence < 0.5 && model.known == nil { alternatives }
             if abs(analysis.tuningCents) > 30 {
                 Label(String(format: "Recording is ~%.0f cents %@ concert pitch. You may need to retune to play along.",
                              abs(analysis.tuningCents), analysis.tuningCents > 0 ? "sharp of" : "flat of"),
@@ -154,6 +155,8 @@ struct ReportView: View {
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+        .card()
     }
 
     @ViewBuilder private var fretboard: some View {
@@ -181,20 +184,30 @@ struct ReportView: View {
                         FretboardView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats, onePosition: onePosition)
                     }
                 }
+                .card()
             }
     }
 
-    @ViewBuilder private var notes: some View {
-            ChromaView(chroma: analysis.chroma, key: key)
-            Text(basis)
-                .fixedSize(horizontal: false, vertical: true)
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-            if matchDiffers(report) {
-                Text("Analysed: \(report.matchedArtist) - \(report.matchedTitle)")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+    /// Where the answer came from and the raw note picture, tucked away by default.
+    private var details: some View {
+        DisclosureGroup(isExpanded: $showDetails) {
+            VStack(alignment: .leading, spacing: 10) {
+                ChromaView(chroma: analysis.chroma, key: key)
+                Text(basis)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if matchDiffers(report) {
+                    Text("Analysed: \(report.matchedArtist) - \(report.matchedTitle)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .padding(.top, 8)
+        } label: {
+            Text("DETAILS").font(.caption2).foregroundStyle(.secondary)
+        }
+        .card()
     }
 
     /// What the result is based on, e.g. "Based on 2 preview clips + 1:40 of the song · 84% confident".
@@ -237,21 +250,24 @@ struct ReportView: View {
                 }
             }
         } label: {
-            Text(model.correction.key == nil ? "Wrong? Change" : "Your pick · change")
-                .font(.caption2)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(key.name).font(.system(size: 28, weight: .semibold))
+                Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .fixedSize()
+        .help("Wrong key? Click to pick another. Remembered for this song.")
     }
 
     private var keyAndTempo: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 24) {
+        HStack(alignment: .top, spacing: 36) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text("KEY").font(.caption2).foregroundStyle(.secondary)
-                    keyMenu
-                }
-                Text(key.name).font(.system(size: 26, weight: .semibold))
+                Text("KEY · \(keySource)").font(.caption2).foregroundStyle(.secondary)
+                keyMenu
                 Button("Relative: \(key.relative.name) (same notes)") { model.setKey(key.relative) }
                     .buttonStyle(.borderless)
                     .font(.caption)
@@ -263,7 +279,7 @@ struct ReportView: View {
                 // The other plausible reading; clicking it swaps and remembers the choice.
                 let otherScale = model.tempoScale != 1 ? 1.0 : (analysis.bpm >= 120 ? 0.5 : 2.0)
                 let other = analysis.bpm * otherScale
-                Text("\(Int(bpm.rounded())) BPM").font(.system(size: 26, weight: .semibold))
+                Text("\(Int(bpm.rounded())) BPM").font(.system(size: 28, weight: .semibold))
                 Button("or \(Int(other.rounded())) \(other < bpm ? "half-time" : "double-time") · use this") {
                     model.setTempoScale(otherScale)
                 }
@@ -273,16 +289,26 @@ struct ReportView: View {
         }
     }
 
+    /// Short note on where the key shown came from.
+    private var keySource: String {
+        if model.correction.key != nil { return "YOUR PICK" }
+        if model.known != nil { return "WORKED OUT BY HAND" }
+        return String(format: "%.0f%% SURE", analysis.keyConfidence * 100)
+    }
+
+    /// The runners-up, when the audio alone isn't convincing.
     private var alternatives: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Not totally sure. Could also be:").font(.caption).foregroundStyle(.secondary)
-            HStack(spacing: 6) {
-                ForEach(analysis.candidates.prefix(4), id: \.key) { c in
-                    let selected = c.key == key
+        HStack(spacing: 6) {
+            Text("Not sure. Could be").font(.caption).foregroundStyle(.secondary)
+            ForEach(analysis.candidates.prefix(4), id: \.key) { c in
+                if c.key == key {
                     Button(c.key.shortName) { model.setKey(c.key) }
-                    .buttonStyle(.bordered)
-                    .tint(selected ? .accentColor : nil)
-                    .controlSize(.small)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                } else {
+                    Button(c.key.shortName) { model.setKey(c.key) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                 }
             }
         }
@@ -468,6 +494,9 @@ struct FretboardView: View {
 
     var body: some View {
         ScrollView(.horizontal) { neck.frame(width: neckWidth, height: height) }
+            // Fade the right edge so it's clear the neck carries on.
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.955), .init(color: .clear, location: 1)],
+                                 startPoint: .leading, endPoint: .trailing))
             // Grows with the window, keeping the proportions of the neck.
             .frame(height: height)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -485,24 +514,32 @@ struct FretboardView: View {
             func y(_ string: Int) -> CGFloat { top + CGFloat(string) * stringGap }
             func fretX(_ fret: Int) -> CGFloat { nutX + CGFloat(fret) * fretWidth }
 
-            // Inlays and fret numbers
+            // The board: a darker slab a little taller than the strings span.
+            let edge = dot * 0.75
+            let board = CGRect(x: nutX, y: y(0) - edge, width: fretX(fretCount) - nutX, height: y(5) - y(0) + edge * 2)
+            ctx.fill(Path(roundedRect: board, cornerRadius: 3), with: .color(.black.opacity(0.28)))
+
+            // Inlays (soft, so they don't read as notes) and fret numbers
             for fret in inlays {
                 let cx = fretX(fret) - fretWidth / 2
                 let ys = fret % 12 == 0 ? [y(1) + stringGap / 2, y(3) + stringGap / 2] : [y(2) + stringGap / 2]
+                let r = stringGap * 0.2
                 for cy in ys {
-                    ctx.fill(Path(ellipseIn: CGRect(x: cx - 4, y: cy - 4, width: 8, height: 8)), with: .color(.secondary.opacity(0.25)))
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.07)))
                 }
-                ctx.draw(Text("\(fret)").font(.system(size: 9)).foregroundColor(.secondary),
+                ctx.draw(Text("\(fret)").font(.system(size: 9, weight: fret % 12 == 0 ? .bold : .regular)).foregroundColor(.secondary),
                          at: CGPoint(x: cx, y: size.height - 6))
             }
 
-            // Frets and nut
-            for fret in 0...fretCount {
+            // Frets, then a solid nut
+            for fret in 1...fretCount {
                 var line = Path()
-                line.move(to: CGPoint(x: fretX(fret), y: y(0)))
-                line.addLine(to: CGPoint(x: fretX(fret), y: y(5)))
-                ctx.stroke(line, with: .color(.secondary.opacity(fret == 0 ? 0.9 : 0.4)), lineWidth: fret == 0 ? 3 : 1)
+                line.move(to: CGPoint(x: fretX(fret), y: board.minY))
+                line.addLine(to: CGPoint(x: fretX(fret), y: board.maxY))
+                ctx.stroke(line, with: .color(.secondary.opacity(0.35)), lineWidth: 1)
             }
+            ctx.fill(Path(roundedRect: CGRect(x: nutX - 2.5, y: board.minY, width: 5, height: board.height), cornerRadius: 1.5),
+                     with: .color(.primary.opacity(0.75)))
 
             // Strings, thicker towards the low E
             for string in 0..<6 {

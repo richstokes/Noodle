@@ -27,7 +27,7 @@ Play something in Spotify or Apple Music. Whichever one is playing takes over th
 - Guitar / Piano swaps the fretboard for a keyboard
 - "One position" shows just the classic first-position box (one octave on piano)
 - Click the relative key under the key name to switch to it
-- "Wrong? Change" picks any key by hand, and the line under the tempo flips half/double time. Both are remembered per song
+- Click the key name to pick any key by hand, and the line under the tempo flips half/double time. Both are remembered per song
 
 ## How it works
 
