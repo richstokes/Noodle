@@ -9,6 +9,8 @@ if pkill -x Noodle; then
     while pgrep -x Noodle >/dev/null; do sleep 0.2; done
 fi
 
-scripts/make-app.sh 0.0.0-dev "$(git rev-list --count HEAD 2>/dev/null || echo 0)"
+# Dev builds show the last release they were built on top of, e.g. 0.1.9-dev.
+LAST=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v0.0.0)
+scripts/make-app.sh "${LAST#v}-dev" "$(git rev-list --count HEAD 2>/dev/null || echo 0)"
 codesign --force --sign - dist/Noodle.app
 open -n dist/Noodle.app

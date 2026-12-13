@@ -13,6 +13,11 @@ struct NoodleApp: App {
         }
         .defaultSize(width: 680, height: 820)
         .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Noodle") { AppDelegate.showAbout() }
+            }
+        }
 
         Settings { SettingsView() }
     }
@@ -22,6 +27,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// The standard About panel, with a link to the repo under the version.
+    static func showAbout() {
+        let repo = "https://github.com/richstokes/Noodle"
+        let centred = NSMutableParagraphStyle()
+        centred.alignment = .center
+        let credits = NSAttributedString(string: "github.com/richstokes/Noodle", attributes: [
+            .link: URL(string: repo)!,
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .paragraphStyle: centred,
+        ])
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
         NSApp.activate(ignoringOtherApps: true)
     }
 }

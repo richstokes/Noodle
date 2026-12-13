@@ -4,7 +4,8 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- The About window links to the GitHub repo
+- Local dev builds show the release they are based on (such as 0.1.9-dev) instead of 0.0.0-dev
 
 ## 0.1.9 - 2026-12-13
 
