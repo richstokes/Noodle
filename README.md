@@ -17,7 +17,7 @@ With Homebrew:
 brew install --cask richstokes/tap/noodle
 ```
 
-Recent Homebrew versions ask you to trust a third-party tap first; if it says so, run `brew trust richstokes/tap` and try again. `brew upgrade --cask noodle` updates it.
+Recent Homebrew versions ask you to trust a third-party tap first; if it says so, run `brew trust richstokes/tap` and try again. To update: `brew update && brew upgrade --cask noodle` (Homebrew only refreshes taps about once a day by itself, so without `brew update` it can install the previous version).
 
 Or by hand: download [Noodle.dmg](https://github.com/richstokes/Noodle/releases/latest/download/Noodle.dmg) from the latest release, open it and drag Noodle into Applications. Needs macOS 14.4+ (Apple Silicon or Intel) and the Spotify desktop app or Apple Music.
 

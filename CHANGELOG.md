@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.9 - 2026-12-13
+
 - Installable with Homebrew: `brew install --cask richstokes/tap/noodle`. The release script keeps the cask up to date
 
 ## 0.1.8 - 2026-12-12
