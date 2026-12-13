@@ -52,12 +52,12 @@ final class SpotifyTap {
 
     // MARK: - Start / stop
 
-    /// `bundlePrefix` picks the app to listen to: its processes are the ones
-    /// whose bundle ID starts with it (the app and any helpers).
+    /// `bundlePrefixes` picks the app to listen to: its processes are the ones
+    /// whose bundle ID starts with one of them (the app and any helpers).
     @discardableResult
-    func start(bundlePrefix: String = "com.spotify.client") -> Bool {
+    func start(bundlePrefixes: [String] = ["com.spotify.client"]) -> Bool {
         guard !isRunning else { return true }
-        let processes = Self.processObjects(bundlePrefix: bundlePrefix)
+        let processes = Self.processObjects(bundlePrefixes: bundlePrefixes)
         guard !processes.isEmpty, let outputUID = Self.defaultOutputDeviceUID() else { return false }
 
         let description = CATapDescription(stereoMixdownOfProcesses: processes)
@@ -173,7 +173,7 @@ final class SpotifyTap {
     // MARK: - Core Audio lookups
 
     /// Audio process objects that belong to Spotify (the app and its helpers).
-    private static func processObjects(bundlePrefix: String) -> [AudioObjectID] {
+    private static func processObjects(bundlePrefixes: [String]) -> [AudioObjectID] {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList,
                                                  mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)
@@ -192,7 +192,7 @@ final class SpotifyTap {
             let status = withUnsafeMutablePointer(to: &bundle) {
                 AudioObjectGetPropertyData(id, &bundleAddress, 0, nil, &bundleSize, $0)
             }
-            return status == noErr && (bundle as String).hasPrefix(bundlePrefix)
+            return status == noErr && bundlePrefixes.contains { (bundle as String).hasPrefix($0) }
         }
     }
 

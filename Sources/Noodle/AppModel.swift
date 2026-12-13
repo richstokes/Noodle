@@ -39,8 +39,9 @@ final class AppModel: ObservableObject {
         case spotify = "Spotify"
         case appleMusic = "Apple Music"
 
-        /// Bundle ID prefix of the processes whose audio to listen to.
-        var bundlePrefix: String { self == .spotify ? "com.spotify.client" : "com.apple.Music" }
+        /// Bundle ID prefixes of the processes whose audio to listen to. Apple
+        /// Music's list includes its AMP helper agents in case playback runs in one.
+        var bundlePrefixes: [String] { self == .spotify ? ["com.spotify.client"] : ["com.apple.Music", "com.apple.AMP"] }
     }
     @Published private(set) var source = Source.spotify
     private let tap = SpotifyTap()
@@ -193,7 +194,7 @@ final class AppModel: ObservableObject {
 
     private func updateCapture() {
         let wanted = track != nil && !paused && !isAd
-        if wanted && !tap.isRunning { tap.start(bundlePrefix: source.bundlePrefix) }
+        if wanted && !tap.isRunning { tap.start(bundlePrefixes: source.bundlePrefixes) }
         tap.setCapturing(wanted)
         if !wanted { listening = false }
     }
@@ -201,11 +202,11 @@ final class AppModel: ObservableObject {
     private func checkTap() {
         guard track != nil, !paused, !isAd else { return }
         if !tap.isRunning {
-            tap.start(bundlePrefix: source.bundlePrefix)
+            tap.start(bundlePrefixes: source.bundlePrefixes)
             tap.setCapturing(true)
         } else if tap.secondsSinceAudio() > 8 {
             tap.stop()
-            tap.start(bundlePrefix: source.bundlePrefix)
+            tap.start(bundlePrefixes: source.bundlePrefixes)
             tap.setCapturing(true)
         }
     }
