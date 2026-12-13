@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.7 - 2026-12-12
+
 - Pinned scales no longer jump to the top or become the default. They're always in the list, after the scales the song suggests
 
 ## 0.1.6 - 2026-12-12
