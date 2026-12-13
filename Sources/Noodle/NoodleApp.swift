@@ -11,7 +11,8 @@ struct NoodleApp: App {
             ContentView()
                 .environmentObject(model)
         }
-        .windowResizability(.contentSize)
+        .defaultSize(width: 680, height: 820)
+        .windowResizability(.contentMinSize)
     }
 }
 
@@ -27,9 +28,27 @@ struct ContentView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
+        VStack(alignment: .leading, spacing: 0) {
+            header.padding(16)
             Divider()
+            // The middle scrolls when the window is short; header and footer stay put.
+            GeometryReader { geo in
+                ScrollView(.vertical) {
+                    content(wide: geo.size.width >= 900)
+                        .padding(16)
+                        .frame(maxWidth: 1400, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
+                }
+            }
+            Divider()
+            footer.padding(.horizontal, 16).padding(.vertical, 10)
+        }
+        .frame(minWidth: 480, minHeight: 420)
+    }
+
+    @ViewBuilder
+    private func content(wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             switch model.phase {
             case .idle(let message):
                 Text(message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -44,7 +63,7 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .ready(let report):
-                ReportView(report: report)
+                ReportView(report: report, wide: wide)
             }
             if let problem = model.captureProblem {
                 Label(problem, systemImage: "speaker.slash")
@@ -52,11 +71,7 @@ struct ContentView: View {
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider()
-            footer
         }
-        .padding(16)
-        .frame(width: 620)
     }
 
     private var header: some View {
@@ -96,6 +111,8 @@ struct ContentView: View {
 struct ReportView: View {
     @EnvironmentObject var model: AppModel
     let report: SongReport
+    /// Plenty of width: scales and chords go beside the fretboard, not under it.
+    var wide = false
 
     private var analysis: AudioAnalysis { report.analysis }
     private var key: MusicalKey { model.activeKey ?? analysis.key }
@@ -107,7 +124,19 @@ struct ReportView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        if wide {
+            HStack(alignment: .top, spacing: 28) {
+                VStack(alignment: .leading, spacing: 14) { summary; fretboard; notes }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 14) { scales; chords }
+                    .frame(width: 340, alignment: .leading)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 14) { summary; fretboard; scales; chords; notes }
+        }
+    }
+
+    @ViewBuilder private var summary: some View {
             keyAndTempo
             if analysis.keyConfidence < 0.5 && model.correction.key == nil && model.known == nil { alternatives }
             if abs(analysis.tuningCents) > 30 {
@@ -118,16 +147,21 @@ struct ReportView: View {
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
+    }
+
+    @ViewBuilder private var fretboard: some View {
             if let scale = selectedScale {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(scale.name.uppercased()).font(.caption2).foregroundStyle(.secondary)
                     FretboardView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats)
                 }
             }
-            scales
-            chords
+    }
+
+    @ViewBuilder private var notes: some View {
             ChromaView(chroma: analysis.chroma, key: key)
             Text(basis)
+                .fixedSize(horizontal: false, vertical: true)
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
             if matchDiffers(report) {
@@ -135,7 +169,6 @@ struct ReportView: View {
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
-        }
     }
 
     /// What the result is based on, e.g. "Based on 2 preview clips + 1:40 of the song · 84% confident".
@@ -378,6 +411,8 @@ struct FretboardView: View {
                 }
             }
         }
-        .frame(height: 168)
+        // Grows with the window, keeping the proportions of the neck.
+        .aspectRatio(3.5, contentMode: .fit)
+        .frame(minHeight: 140, maxHeight: 360)
     }
 }
