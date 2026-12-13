@@ -6,7 +6,7 @@ Mac app that watches what Spotify is playing and shows the key, tempo, scales to
 
 <p>
   <img src="screenshots/learning-to-fly.png" width="420" alt="Noodle showing Learning to Fly in G major">
-  <img src="screenshots/time.png" width="420" alt="Noodle showing Time in E minor">
+  <img src="screenshots/darker-still.png" width="420" alt="Noodle showing Darker Still in A minor">
 </p>
 
 ## Build / run
