@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.11 - 2026-12-13
+
 - More songs are found in the lookup table when names differ only in spacing or punctuation ("OneRepublic", "Funkytown", "Y.M.C.A.") or carry a bracketed subtitle ("Kokomo (From The Cocktail Soundtrack)")
 
 ### Models
