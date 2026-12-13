@@ -4,7 +4,13 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- Known songs now show the mode people annotated them in (Dorian, Mixolydian, Phrygian, Lydian, harmonic minor), listed first
+- Phrygian and Lydian added as scales, suggested when their characteristic note stands out in the audio
+
+### Models
+
+- 2026-12-12 - Lookup table (`KnownKeysData.swift`) now carries each song's annotated mode; 1,484 of the 14,236 songs are modal. No change to keys
+- 2026-12-12 - Scale suggestions from audio: Phrygian (b2 over 2) and Lydian (#4 over 4) use the same rule as Dorian and Mixolydian. On annotated modal songs with the right key they're offered 36% and 64% of the time; on plain songs they show up wrongly 5% and 7% of the time. Networks unchanged
 
 ## 0.1.2 - 2026-12-12
 

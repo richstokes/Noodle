@@ -122,7 +122,10 @@ struct ReportView: View {
     /// Show one position of the scale only; remembered between launches.
     @AppStorage("onePosition") private var onePosition = false
 
-    private var suggestions: [ScaleSuggestion] { Theory.suggestions(for: key, chroma: analysis.chroma) }
+    private var suggestions: [ScaleSuggestion] { 
+        // The annotated mode only applies while the annotated key is the one showing.
+        Theory.suggestions(for: key, chroma: analysis.chroma, known: model.known.flatMap { $0.key == key ? $0.mode : nil })
+    }
     private var selectedScale: ScaleSuggestion? {
         suggestions.first { $0.id == selectedScaleID } ?? suggestions.first
     }

@@ -97,17 +97,19 @@ Jazz and classical are clearly worse, though on small samples (27 and 35 songs).
 
 ## Scale suggestions
 
-Tested separately from key detection: given the right key, does the app offer the mode the song is annotated in? 1,060 modal songs from Hooktheory (`eval/modes.tsv`, `analyze --scales`):
+Tested separately from key detection: given the right key, does the app offer the mode the song is annotated in? 1,060 modal songs from Hooktheory (`eval/modes.tsv`, `analyze --scales`, `eval/scale_report.py`):
 
-| annotated mode | songs | app offers it |
-|---|---|---|
-| Dorian | 455 | 46% |
-| Mixolydian | 378 | 50% |
-| Harmonic minor | 17 | 35% |
-| Phrygian | 99 | never (not a scale the app knows) |
-| Lydian | 111 | never (same) |
+| annotated mode | songs | offered, from audio alone | offered, song in the lookup table |
+|---|---|---|---|
+| Dorian | 455 | 46% | 96% |
+| Mixolydian | 378 | 50% | 97% |
+| Phrygian | 99 | 36% | 89% |
+| Lydian | 111 | 64% | 100% |
+| Harmonic minor | 17 | 35% | 100% |
 
-On 8,869 plain major/minor songs it adds Mixolydian to 7% of major songs and Dorian to 10% of minor ones. The pentatonic and blues suggestions fit all of these modes except Phrygian and Lydian colour, so "wrong mode" mostly means a missed better option, not a bad one.
+The lookup column is the same source as the labels, so it only shows the table is wired up and the names match; it isn't an independent accuracy figure. When the table knows the mode, that scale is listed first.
+
+From audio alone, on 8,869 plain major/minor songs, the app wrongly adds Mixolydian or Lydian to about 7% of major songs each, and Dorian to 10%, harmonic minor to 7% and Phrygian to 5% of minor ones. The pentatonic and blues suggestions still fit Dorian and Mixolydian songs, so a miss there is a missed better option, not a bad one.
 
 ## Things I tried that didn't help
 

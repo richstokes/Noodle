@@ -192,7 +192,9 @@ if args.first == "--scales", args.count >= 2 {
     let lock = NSLock()
     DispatchQueue.concurrentPerform(iterations: items.count) { i in
         guard let a = try? AudioAnalyzer.analyze(fileURL: clipURL(dir, items[i])), let key = items[i].key else { return }
-        let names = Theory.suggestions(for: key, chroma: a.chroma).map { $0.name.split(separator: " ").dropFirst().joined(separator: " ") }
+        // --known also uses the annotated mode from the lookup table, as the app does.
+        let known = args.contains("--known") ? KnownKeys.shared.lookup(artist: items[i].artist, title: items[i].title) : nil
+        let names = Theory.suggestions(for: key, chroma: a.chroma, known: known.flatMap { $0.key == key ? $0.mode : nil }).map { $0.name.split(separator: " ").dropFirst().joined(separator: " ") }
         let rolled = (0..<12).map { String(format: "%.3f", a.chroma[(key.tonic + $0) % 12]) }.joined(separator: " ")
         lock.lock(); lines[i] = "\(items[i].index)\t\(names.joined(separator: "|"))\t\(rolled)"; lock.unlock()
     }

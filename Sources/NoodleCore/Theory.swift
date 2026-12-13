@@ -63,6 +63,19 @@ public struct ScaleType {
     static let dorian = ScaleType(label: "Dorian", intervals: [0, 2, 3, 5, 7, 9, 10])
     static let mixolydian = ScaleType(label: "Mixolydian", intervals: [0, 2, 4, 5, 7, 9, 10])
     static let harmonicMinor = ScaleType(label: "harmonic minor", intervals: [0, 2, 3, 5, 7, 8, 11])
+    static let phrygian = ScaleType(label: "Phrygian", intervals: [0, 1, 3, 5, 7, 8, 10])
+    static let lydian = ScaleType(label: "Lydian", intervals: [0, 2, 4, 6, 7, 9, 11])
+}
+
+/// The flavour of major or minor a song is in, when someone has annotated it.
+public enum ScaleMode: Int, Sendable {
+    case major, minor, dorian, mixolydian, phrygian, lydian, harmonicMinor
+
+    public var name: String {
+        ["major", "minor", "Dorian", "Mixolydian", "Phrygian", "Lydian", "harmonic minor"][rawValue]
+    }
+    /// Anything other than plain major or minor.
+    public var isModal: Bool { self != .major && self != .minor }
 }
 
 public enum Theory {
@@ -85,7 +98,9 @@ public enum Theory {
     /// Scales to improvise with, most useful first. `chroma` lets us spot modal
     /// colour (a major 6th in a minor song suggests Dorian, a flat 7th in a major
     /// song suggests Mixolydian).
-    public static func suggestions(for key: MusicalKey, chroma: [Float]? = nil) -> [ScaleSuggestion] {
+    /// `known` is the annotated mode when the song is in the lookup table. It
+    /// settles the modal question, so nothing is guessed from the audio then.
+    public static func suggestions(for key: MusicalKey, chroma: [Float]? = nil, known: ScaleMode? = nil) -> [ScaleSuggestion] {
         let t = key.tonic
         let flats = key.prefersFlats
         let name = key.tonicName
@@ -93,6 +108,14 @@ public enum Theory {
         /// True when one note clearly shows up and clearly beats its neighbour, so
         /// we don't read modal colour into noise.
         func favours(_ a: Int, over b: Int) -> Bool { energy(a) > 0.2 && energy(a) > energy(b) * 1.5 }
+        /// Offer a mode if it's the annotated one, or (with no annotation) if its
+        /// characteristic note stands out in the audio.
+        func offer(_ mode: ScaleMode, _ note: Int, over other: Int) -> Bool {
+            known.map { $0 == mode } ?? favours(note, over: other)
+        }
+        func why(_ mode: ScaleMode, _ heard: String) -> String {
+            known == mode ? "People who've worked this song out mark it as \(name) \(mode.name)" : heard
+        }
 
         var out: [ScaleSuggestion] = []
         if key.isMinor {
@@ -109,26 +132,36 @@ public enum Theory {
                 pitchClasses: pcs(.blues, root: t),
                 tip: "Minor pentatonic plus the b5 (\(Note.name(t + 6, flats: flats))). Use it as a passing note, don't sit on it"
             ))
-            if favours(9, over: 8) {
+            if offer(.dorian, 9, over: 8) {
                 out.append(ScaleSuggestion(
                     name: "\(name) Dorian",
                     notes: notes(.dorian, root: t, flats: flats),
                 pitchClasses: pcs(.dorian, root: t),
-                    tip: "The song leans on a major 6th (\(Note.name(t + 9, flats: flats))), so Dorian should fit better than natural minor"
+                    tip: why(.dorian, "The song leans on a major 6th (\(Note.name(t + 9, flats: flats)))") + ". Natural minor with a raised 6th"
                 ))
             }
+            if offer(.phrygian, 1, over: 2) {
+                out.append(ScaleSuggestion(
+                    name: "\(name) Phrygian",
+                    notes: notes(.phrygian, root: t, flats: true),
+                pitchClasses: pcs(.phrygian, root: t),
+                    tip: why(.phrygian, "There's a flat 2nd (\(Note.name(t + 1, flats: true))) a semitone above the root") + ". Natural minor with a b2: dark, Spanish or metal sounding"
+                ))
+            }
+            if known != .dorian && known != .phrygian {
             out.append(ScaleSuggestion(
                 name: "\(name) natural minor",
                 notes: notes(.naturalMinor, root: t, flats: flats),
                 pitchClasses: pcs(.naturalMinor, root: t),
                 tip: "Full seven-note scale. Same notes as \(rel.tonicName) major"
             ))
-            if favours(11, over: 10) {
+            }
+            if offer(.harmonicMinor, 11, over: 10) {
                 out.append(ScaleSuggestion(
                     name: "\(name) harmonic minor",
                     notes: notes(.harmonicMinor, root: t, flats: flats),
                 pitchClasses: pcs(.harmonicMinor, root: t),
-                    tip: "There's a raised 7th (\(Note.name(t + 11, flats: flats))) in there, probably a major V chord. Try this over it"
+                    tip: why(.harmonicMinor, "There's a raised 7th (\(Note.name(t + 11, flats: flats))) in there, probably a major V chord") + ". Try this over it"
                 ))
             }
         } else {
@@ -139,12 +172,12 @@ public enum Theory {
                 pitchClasses: pcs(.majorPentatonic, root: t),
                 tip: "Same shape as \(rel.tonicName) minor pentatonic at \(fretText(rel.tonic)), just treat \(name) as home"
             ))
-            if favours(10, over: 11) {
+            if offer(.mixolydian, 10, over: 11) {
                 out.append(ScaleSuggestion(
                     name: "\(name) Mixolydian",
                     notes: notes(.mixolydian, root: t, flats: flats),
                 pitchClasses: pcs(.mixolydian, root: t),
-                    tip: "The song uses a flat 7th (\(Note.name(t + 10, flats: flats))), very common in rock. Major scale with a b7"
+                    tip: why(.mixolydian, "The song uses a flat 7th (\(Note.name(t + 10, flats: flats))), very common in rock") + ". Major scale with a b7"
                 ))
                 out.append(ScaleSuggestion(
                     name: "\(name) minor pentatonic",
@@ -153,12 +186,26 @@ public enum Theory {
                     tip: "For a bluesier, rockier sound. Root at \(fretText(t)). Mix it with the major pentatonic"
                 ))
             }
+            if offer(.lydian, 6, over: 5) {
+                out.append(ScaleSuggestion(
+                    name: "\(name) Lydian",
+                    notes: notes(.lydian, root: t, flats: false),
+                pitchClasses: pcs(.lydian, root: t),
+                    tip: why(.lydian, "There's a sharp 4th (\(Note.name(t + 6, flats: false))) where the plain 4th would be") + ". Major scale with a #4: bright, floaty, film-score sounding"
+                ))
+            }
+            if known != .mixolydian && known != .lydian {
             out.append(ScaleSuggestion(
                 name: "\(name) major",
                 notes: notes(.major, root: t, flats: flats),
                 pitchClasses: pcs(.major, root: t),
                 tip: "Full seven-note scale. Same notes as \(rel.tonicName) natural minor"
             ))
+            }
+        }
+        // An annotated mode is the best answer, so it goes first.
+        if let known, known.isModal, let i = out.firstIndex(where: { $0.name == "\(name) \(known.name)" }) {
+            out.insert(out.remove(at: i), at: 0)
         }
         return out
     }

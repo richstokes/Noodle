@@ -9,6 +9,8 @@ public struct KnownSong: Sendable {
     /// Fewer than all means some part of the song (often the chorus or solo) changes key.
     public let agreeing: Int
     public let sections: Int
+    /// Dorian, Mixolydian and so on, when the annotators say so.
+    public let mode: ScaleMode
 }
 
 /// Human-annotated keys for ~14,000 songs, from the Hooktheory dataset
@@ -22,9 +24,10 @@ public final class KnownKeys: @unchecked Sendable {
     private init() {
         for line in KnownKeysData.tsv.split(separator: "\n") {
             let p = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard p.count == 6, let k = Int(p[2]), let bpm = Double(p[3]), let agree = Int(p[4]), let n = Int(p[5]) else { continue }
+            guard p.count == 7, let k = Int(p[2]), let bpm = Double(p[3]), let agree = Int(p[4]), let n = Int(p[5]) else { continue }
             songs["\(p[0])\t\(p[1])"] = KnownSong(key: MusicalKey(tonic: k % 12, isMinor: k >= 12),
-                                                bpm: bpm > 0 ? bpm : nil, agreeing: agree, sections: n)
+                                                bpm: bpm > 0 ? bpm : nil, agreeing: agree, sections: n,
+                                                mode: Int(p[6]).flatMap(ScaleMode.init) ?? (k >= 12 ? .minor : .major))
         }
     }
 
