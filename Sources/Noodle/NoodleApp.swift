@@ -436,7 +436,17 @@ struct FretboardView: View {
     var onePosition = false
 
     @State private var width: CGFloat = 620
-    private let fretCount = 15
+    private let fretCount = 24
+    /// How many frets fit across the view before scrolling.
+    private let visibleFrets = 15
+
+    private var height: CGFloat { min(360, max(150, width / 3.5)) }
+    /// Same sums as the drawing code, so exactly `visibleFrets` fit in the view
+    /// and the rest of the neck is a sideways scroll away.
+    private var neckWidth: CGFloat {
+        let nutX = (height - 22) / 5.84 * 0.42 * 2 + 8
+        return nutX + 6 + (width - nutX - 6) * CGFloat(fretCount) / CGFloat(visibleFrets)
+    }
 
     /// Frets covered by the first position. Minor-type scales start on the root
     /// (index finger); seven-note ones reach a fret below it. Major-type scales
@@ -451,9 +461,16 @@ struct FretboardView: View {
     }
     // Open strings top to bottom as in tab: e B G D A E.
     private let openStrings = [4, 11, 7, 2, 9, 4]
-    private let inlays = [3, 5, 7, 9, 12, 15]
+    private let inlays = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24]
 
     var body: some View {
+        ScrollView(.horizontal) { neck.frame(width: neckWidth, height: height) }
+            // Grows with the window, keeping the proportions of the neck.
+            .frame(height: height)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var neck: some View {
         Canvas { ctx, size in
             // Margins are sized from the note dots so the top string, the bottom
             // string and the open-string dots left of the nut all fit at any size.
@@ -468,7 +485,7 @@ struct FretboardView: View {
             // Inlays and fret numbers
             for fret in inlays {
                 let cx = fretX(fret) - fretWidth / 2
-                let ys = fret == 12 ? [y(1) + stringGap / 2, y(3) + stringGap / 2] : [y(2) + stringGap / 2]
+                let ys = fret % 12 == 0 ? [y(1) + stringGap / 2, y(3) + stringGap / 2] : [y(2) + stringGap / 2]
                 for cy in ys {
                     ctx.fill(Path(ellipseIn: CGRect(x: cx - 4, y: cy - 4, width: 8, height: 8)), with: .color(.secondary.opacity(0.25)))
                 }
@@ -512,8 +529,5 @@ struct FretboardView: View {
                 }
             }
         }
-        // Grows with the window, keeping the proportions of the neck.
-        .frame(height: min(360, max(150, width / 3.5)))
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
