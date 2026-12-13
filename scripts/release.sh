@@ -1,0 +1,139 @@
+#!/bin/bash
+# Builds a universal Noodle.app, signs it with your Developer ID, notarizes it,
+# wraps it in a DMG and publishes it as a GitHub release.
+#
+# Usage:
+#   scripts/release.sh            # bump patch: v0.1.0 -> v0.1.1
+#   scripts/release.sh minor      # v0.1.1 -> v0.2.0
+#   scripts/release.sh major      # v0.2.0 -> v1.0.0
+#   scripts/release.sh 1.4.2      # exact version
+#   scripts/release.sh --dry-run  # build, sign and make the DMG, but don't notarize/tag/publish
+#
+# One-time setup:
+#   1. A "Developer ID Application" certificate in your login keychain
+#      (Xcode > Settings > Accounts > Manage Certificates > + > Developer ID Application)
+#   2. Notary credentials stored under the profile name below:
+#      xcrun notarytool store-credentials noodle-notary --apple-id <you> --team-id <TEAMID>
+#      (asks for an app-specific password from account.apple.com)
+#
+# Env overrides: SIGN_ID (identity name or hash), NOTARY_PROFILE (default noodle-notary).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+NOTARY_PROFILE=${NOTARY_PROFILE:-noodle-notary}
+REPO=richstokes/Noodle
+DRY_RUN=0
+BUMP=patch
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run) DRY_RUN=1 ;;
+        patch|minor|major) BUMP=$arg ;;
+        [0-9]*.[0-9]*.[0-9]*) BUMP=$arg ;;
+        *) echo "Unknown argument: $arg" >&2; exit 1 ;;
+    esac
+done
+
+die() { echo "error: $*" >&2; exit 1; }
+step() { printf '\n==> %s\n' "$*"; }
+
+# --- Preflight -------------------------------------------------------------
+
+SIGN_ID=${SIGN_ID:-$(security find-identity -v -p codesigning \
+    | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)}
+[[ -n "$SIGN_ID" ]] || die "no 'Developer ID Application' certificate in the keychain (see setup notes at the top of this script)"
+
+if (( ! DRY_RUN )); then
+    command -v gh >/dev/null || die "gh CLI not installed"
+    gh auth status >/dev/null 2>&1 || die "gh is not logged in"
+    xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 \
+        || die "no notarytool profile '$NOTARY_PROFILE' (see setup notes at the top of this script)"
+    [[ "$(git branch --show-current)" == main ]] || die "not on main"
+    [[ -z "$(git status --porcelain --untracked-files=no)" ]] || die "uncommitted changes; commit or stash them first"
+    git fetch -q origin main --tags
+    [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || die "main isn't in sync with origin/main; pull/push first"
+fi
+
+# --- Version ---------------------------------------------------------------
+
+git fetch -q --tags 2>/dev/null || true
+LAST=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+LAST=${LAST#v}
+if [[ "$BUMP" == *.*.* ]]; then
+    VERSION=$BUMP
+elif [[ -z "$LAST" ]]; then
+    VERSION=0.1.0
+else
+    IFS=. read -r MA MI PA <<<"$LAST"
+    case "$BUMP" in
+        major) VERSION="$((MA + 1)).0.0" ;;
+        minor) VERSION="$MA.$((MI + 1)).0" ;;
+        patch) VERSION="$MA.$MI.$((PA + 1))" ;;
+    esac
+fi
+TAG="v$VERSION"
+BUILD=$(git rev-list --count HEAD)
+git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die "tag $TAG already exists"
+
+echo "Releasing Noodle $VERSION (build $BUILD), last release: ${LAST:-none}"
+echo "Signing as: $SIGN_ID"
+(( DRY_RUN )) && echo "(dry run: no notarization, tag or release)"
+
+# --- Build and sign the app ------------------------------------------------
+
+step "Building universal app"
+scripts/make-app.sh "$VERSION" "$BUILD" --universal
+
+step "Signing app"
+codesign --force --timestamp --options runtime \
+    --entitlements scripts/Noodle.entitlements \
+    --sign "$SIGN_ID" dist/Noodle.app
+codesign --verify --strict --deep dist/Noodle.app
+
+# --- DMG -------------------------------------------------------------------
+
+step "Making DMG"
+DMG=dist/Noodle.dmg
+STAGE=$(mktemp -d)
+trap 'rm -rf "$STAGE"' EXIT
+cp -R dist/Noodle.app "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+rm -f "$DMG"
+hdiutil create -quiet -volname "Noodle $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
+codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
+
+if (( DRY_RUN )); then
+    echo
+    echo "Dry run done: $DMG"
+    exit 0
+fi
+
+# --- Notarize --------------------------------------------------------------
+
+step "Notarizing (usually a few minutes)"
+if ! xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json \
+        | tee dist/notary.json | grep -q '"status" *: *"Accepted"'; then
+    ID=$(sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p' dist/notary.json | head -1)
+    [[ -n "$ID" ]] && xcrun notarytool log "$ID" --keychain-profile "$NOTARY_PROFILE"
+    die "notarization failed (see log above)"
+fi
+xcrun stapler staple "$DMG"
+spctl --assess --type open --context context:primary-signature -v "$DMG"
+
+# --- Publish ---------------------------------------------------------------
+
+step "Tagging $TAG and publishing release"
+git tag -a "$TAG" -m "Noodle $VERSION"
+git push -q origin "$TAG"
+
+NOTES=$(cat <<EOF
+Download **Noodle.dmg** below, open it and drag Noodle to Applications. Needs macOS 14.4 or later (Apple Silicon or Intel).
+
+EOF
+)
+# Asset is always called Noodle.dmg so the latest download link never changes:
+# https://github.com/$REPO/releases/latest/download/Noodle.dmg
+gh release create "$TAG" "$DMG" --repo "$REPO" --title "Noodle $VERSION" \
+    --notes "$NOTES" --generate-notes
+
+echo
+echo "Released: https://github.com/$REPO/releases/tag/$TAG"

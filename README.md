@@ -9,6 +9,10 @@ Mac app that watches what Spotify is playing and shows the key, tempo, scales to
   <img src="screenshots/darker-still.png" width="420" alt="Noodle showing Darker Still in A minor">
 </p>
 
+## Install
+
+Download [Noodle.dmg](https://github.com/richstokes/Noodle/releases/latest/download/Noodle.dmg) from the latest release, open it and drag Noodle into Applications. Needs macOS 14.4+ (Apple Silicon or Intel) and the Spotify desktop app.
+
 ## Build / run
 
 ```
@@ -21,6 +25,10 @@ Needs macOS 14.4+ and Xcode (or the command line tools). macOS asks for two perm
 
 - Control Spotify: only used to read the song already playing at startup. Track changes after that come from Spotify's own notifications
 - System audio recording: lets it hear the song as Spotify plays it (Spotify's output only, via a Core Audio process tap; nothing is written to disk). The build is ad-hoc signed, so macOS may ask again after a rebuild
+
+### Releasing
+
+`scripts/release.sh` builds a universal app, signs it with a Developer ID, notarizes it, and publishes `Noodle.dmg` as a GitHub release. It bumps the patch version from the last `vX.Y.Z` tag by default (`minor`, `major` or an exact version also work), and `--dry-run` stops after making the DMG. One-time setup (certificate and notary credentials) is in the comments at the top of the script.
 
 To test the analysis without the app:
 
