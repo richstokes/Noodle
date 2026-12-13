@@ -10,7 +10,7 @@ The technical detail behind Noodle's key and tempo detection. For what changed a
 - Both networks run in plain Swift with Accelerate. Weights are embedded as generated source files (`KeyNetWeights.swift`, `TempoNetWeights.swift`), so there's no model file to ship
 - Live audio comes from a Core Audio process tap on Spotify's processes (hence macOS 14.4+)
 - Preview clips and live chunks add to one running total per song (`SongEvidence`), weighted by duration
-- Saved state is in `~/Library/Application Support/Noodle/`: `cache-v3.json` (results and running totals) and `corrections.json` (your overrides)
+- Saved state is in `~/Library/Application Support/Noodle/`: `cache-v4.json` (results and running totals) and `corrections.json` (your overrides)
 
 ## Accuracy
 

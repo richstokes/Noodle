@@ -32,6 +32,8 @@ final class SpotifyTap {
     private var interleaved = true
     private var capturing = false
     private var lastAudio = Date.distantPast
+    /// When the chunk being filled started, if it has been filling without a break.
+    private var chunkStart: Date?
 
     var isRunning: Bool { procID != nil }
 
@@ -111,6 +113,20 @@ final class SpotifyTap {
         let status = AudioDeviceCreateIOProcIDWithBlock(&newProc, aggregateID, queue) { [weak self] _, input, _, _, _ in
             self?.receive(input)
         }
+        // Audio arrives at the aggregate device's rate, which follows the output
+        // device and can differ from the rate the tap's own format reports
+        // (44.1 kHz speakers with a 48 kHz tap, say). Reading it at the wrong rate
+        // shifts every pitch by a semitone or more, so ask the device.
+        var deviceRate = 0.0
+        var rateSize = UInt32(MemoryLayout<Double>.size)
+        var rateAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate,
+                                                     mScope: kAudioObjectPropertyScopeGlobal,
+                                                     mElement: kAudioObjectPropertyElementMain)
+        if AudioObjectGetPropertyData(aggregateID, &rateAddress, 0, nil, &rateSize, &deviceRate) == noErr, deviceRate > 0 {
+            NSLog("Noodle tap: tap format %.0f Hz, device %.0f Hz", rate, deviceRate)
+            queue.sync { sampleRate = deviceRate }
+        }
+
         guard status == noErr, let newProc, AudioDeviceStart(aggregateID, newProc) == noErr else { stop(); return false }
         procID = newProc
         return true
@@ -132,7 +148,9 @@ final class SpotifyTap {
 
     private func receive(_ list: UnsafePointer<AudioBufferList>) {
         lastAudio = Date()
-        guard capturing else { return }
+        // A gap in capturing means the chunk can't be timed any more.
+        guard capturing else { chunkStart = nil; return }
+        if buffer.isEmpty { chunkStart = Date() }
         let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
         guard let first = buffers.first, let firstData = first.mData else { return }
 
@@ -162,6 +180,19 @@ final class SpotifyTap {
 
         let target = Int(chunkSeconds * sampleRate)
         if buffer.count >= target {
+            // Belt and braces: time how fast frames really arrived. If that is
+            // clearly a different standard rate from the one assumed, trust the
+            // clock, fix the rate and drop this chunk.
+            if let start = chunkStart {
+                let measured = Double(buffer.count) / Date().timeIntervalSince(start)
+                if let actual = [44100.0, 48000, 88200, 96000].first(where: { abs(measured / $0 - 1) < 0.02 }), actual != sampleRate {
+                    NSLog("Noodle tap: frames arrive at %.0f Hz, not %.0f; correcting", measured, sampleRate)
+                    sampleRate = actual
+                    buffer.removeAll(keepingCapacity: true)
+                    return
+                }
+            }
+            chunkStart = Date()
             let samples = Array(buffer.prefix(target))
             buffer.removeFirst(target)
             var peak: Float = 0

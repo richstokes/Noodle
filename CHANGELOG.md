@@ -4,7 +4,12 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- Fixed live listening reading audio at the wrong sample rate when the output device and the audio tap disagree (e.g. 44.1 kHz speakers). Every pitch was heard about a semitone and a half sharp and the tempo about 9% fast, so the more of a song Noodle heard, the more it drifted to the wrong key. Darker Still went from A minor (clips) to Bb minor (after live audio); it now stays A minor
+- Saved results are reset (new cache file), since anything with live audio in it was affected. Your key and tempo corrections are kept
+
+### Models
+
+- 2026-12-12 - Live audio: sample rate now comes from the capture device, with a timing check on how fast frames arrive. Networks and preview-clip results unchanged. Live listening still has no accuracy number of its own
 
 ## 0.1.7 - 2026-12-12
 

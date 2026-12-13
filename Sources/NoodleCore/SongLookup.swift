@@ -260,7 +260,7 @@ public actor ReportCache {
             .appendingPathComponent("Noodle", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // Bump the name when the analysis changes so stale results get dropped.
-        url = dir.appendingPathComponent("cache-v3.json")
+        url = dir.appendingPathComponent("cache-v4.json")
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         if let data = try? Data(contentsOf: url),
