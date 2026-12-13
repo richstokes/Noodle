@@ -128,9 +128,10 @@ public enum Theory {
             ))
             out.append(ScaleSuggestion(
                 name: "\(name) blues",
-                notes: notes(.blues, root: t, flats: flats),
+                // The blue note is a flattened 5th, so it's always spelled as a flat.
+                notes: ScaleType.blues.intervals.map { Note.name(t + $0, flats: $0 == 6 ? true : flats) },
                 pitchClasses: pcs(.blues, root: t),
-                tip: "Minor pentatonic plus the b5 (\(Note.name(t + 6, flats: flats))). Use it as a passing note, don't sit on it"
+                tip: "Minor pentatonic plus the b5 (\(Note.name(t + 6, flats: true))). Use it as a passing note, don't sit on it"
             ))
             if offer(.dorian, 9, over: 8) {
                 out.append(ScaleSuggestion(

@@ -8,6 +8,7 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 - Click the key name to change it. The label above says whether it's a guess (with how sure), worked out by hand, or your pick
 - Fretboard drawn as a neck (board, solid nut, soft inlays) with a fade where it scrolls on
 - "Notes in the song" and the "Based on" line moved into a Details section, closed by default
+- The blues scale's b5 is spelled as a flat (Eb in A blues, not D#)
 
 ## 0.1.4 - 2026-12-12
 
