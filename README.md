@@ -2,7 +2,7 @@
 
 # Noodle
 
-Mac app that watches what Spotify is playing and shows the key, tempo, scales to improvise with and the chords in that key.
+Mac app that watches what Spotify is playing and shows the key, tempo, scales to improvise with and the chords in that key. The scale is drawn on a guitar fretboard, or on a piano keyboard if you flip the Guitar / Piano switch (it remembers which you picked).
 
 <p>
   <img src="screenshots/learning-to-fly.png" width="420" alt="Noodle showing Learning to Fly in G major">
@@ -47,7 +47,7 @@ Step by step, when a song starts:
 3. **Known songs.** If people have already worked the song out by hand, the app uses their key. It carries a table of ~14,000 songs from Hooktheory for this. The steps below still run, for tempo and as the fallback
 4. **Key.** The audio is turned into a picture of which pitches are sounding over time. A neural network looks at that picture and scores each of the 24 keys (12 major, 12 minor). Highest score wins, and the scores also give the "% confident" figure
 5. **Tempo.** A second, smaller network looks at how the rhythm repeats and decides which tempo range is right (mainly the "is this 70 or 140?" question). The exact BPM is then measured from the audio
-6. **Scales, chords and fretboard.** Worked out from the key with ordinary music theory. No AI in this part
+6. **Scales, chords and fretboard.** Worked out from the key with ordinary music theory. No AI in this part. Click a scale to see it on the fretboard, or switch to Piano to see it on a keyboard. Clicking the relative key under the key name swaps to it
 7. **Listening to the real thing.** While the song plays, the app hears Spotify's actual output (see below) and every 20 seconds adds it to what it already knows. The answer firms up as more of the song goes by, and a song with no preview clips still gets analysed
 8. **Remembering.** The result is saved per song, so next time it's instant and carries on improving. If you correct the key or flip half/double tempo, that's saved too and always wins
 
