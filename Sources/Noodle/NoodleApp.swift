@@ -119,6 +119,8 @@ struct ReportView: View {
     @State private var selectedScaleID: String?
     /// Guitar neck or piano keyboard; remembered between launches.
     @AppStorage("instrument") private var instrument = "guitar"
+    /// Show one position of the scale only; remembered between launches.
+    @AppStorage("onePosition") private var onePosition = false
 
     private var suggestions: [ScaleSuggestion] { Theory.suggestions(for: key, chroma: analysis.chroma) }
     private var selectedScale: ScaleSuggestion? {
@@ -157,6 +159,10 @@ struct ReportView: View {
                     HStack {
                         Text(scale.name.uppercased()).font(.caption2).foregroundStyle(.secondary)
                         Spacer()
+                        Toggle("One position", isOn: $onePosition)
+                            .toggleStyle(.checkbox)
+                            .controlSize(.small)
+                            .help("Show just the classic first position of the scale, not every note on the neck.")
                         Picker("Instrument", selection: $instrument) {
                             Text("Guitar").tag("guitar")
                             Text("Piano").tag("piano")
@@ -167,9 +173,9 @@ struct ReportView: View {
                         .fixedSize()
                     }
                     if instrument == "piano" {
-                        PianoView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats)
+                        PianoView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats, oneOctave: onePosition)
                     } else {
-                        FretboardView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats)
+                        FretboardView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats, onePosition: onePosition)
                     }
                 }
             }
@@ -367,6 +373,8 @@ struct ChromaView: View {
 struct PianoView: View {
     let pitchClasses: [Int]
     let flats: Bool
+    /// Mark one octave only, root to root.
+    var oneOctave = false
 
     @State private var width: CGFloat = 620
     private let whites = [0, 2, 4, 5, 7, 9, 11]
@@ -383,8 +391,12 @@ struct PianoView: View {
             let root = pitchClasses.first
             let radius = min(keyWidth * 0.36, blackWidth * 0.5 - 1, 16)
 
-            func mark(_ pc: Int, x: CGFloat, y: CGFloat, onBlack: Bool) {
+            func mark(_ pc: Int, octave: Int, x: CGFloat, y: CGFloat, onBlack: Bool) {
                 guard pitchClasses.contains(pc) else { return }
+                if oneOctave, let root {
+                    let semitone = octave * 12 + pc
+                    guard semitone >= root, semitone <= root + 12 else { return }
+                }
                 let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
                 let isRoot = pc == root
                 ctx.fill(Path(ellipseIn: rect), with: .color(isRoot ? .accentColor : onBlack ? Color(white: 0.15) : .white))
@@ -400,14 +412,14 @@ struct PianoView: View {
                 let path = Path(roundedRect: rect, cornerRadius: 3)
                 ctx.fill(path, with: .color(Color(white: 0.93)))
                 ctx.stroke(path, with: .color(Color(white: 0.45)), lineWidth: 1)
-                mark(whites[i % 7], x: rect.midX, y: size.height - radius - 8, onBlack: false)
+                mark(whites[i % 7], octave: i / 7, x: rect.midX, y: size.height - radius - 8, onBlack: false)
             }
             for octave in 0..<octaves {
                 for black in blacks {
                     let x = 1 + CGFloat(octave * 7 + black.after + 1) * keyWidth
                     let rect = CGRect(x: x - blackWidth / 2, y: 1, width: blackWidth, height: blackHeight)
                     ctx.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(Color(white: 0.1)))
-                    mark(black.pc, x: x, y: blackHeight - radius - 5, onBlack: true)
+                    mark(black.pc, octave: octave, x: x, y: blackHeight - radius - 5, onBlack: true)
                 }
             }
         }
@@ -420,9 +432,23 @@ struct PianoView: View {
 struct FretboardView: View {
     let pitchClasses: [Int]
     let flats: Bool
+    /// Show only the classic first position: the box with the root on the low E string.
+    var onePosition = false
 
     @State private var width: CGFloat = 620
     private let fretCount = 15
+
+    /// Frets covered by the first position. Minor-type scales start on the root
+    /// (index finger); seven-note ones reach a fret below it. Major-type scales
+    /// put the root under the middle finger, so the box starts a fret lower.
+    private var positionFrets: ClosedRange<Int>? {
+        guard onePosition, let root = pitchClasses.first else { return nil }
+        let minorType = pitchClasses.contains((root + 3) % 12) && !pitchClasses.contains((root + 4) % 12)
+        var fret = (root - 4 + 12) % 12                  // root on the low E string
+        let below = minorType ? (pitchClasses.count > 6 ? 1 : 0) : 1
+        if fret - below < 0 { fret += 12 }
+        return (fret - below)...(fret + (minorType ? 3 : 2))
+    }
     // Open strings top to bottom as in tab: e B G D A E.
     private let openStrings = [4, 11, 7, 2, 9, 4]
     private let inlays = [3, 5, 7, 9, 12, 15]
@@ -473,6 +499,7 @@ struct FretboardView: View {
                 for fret in 0...fretCount {
                     let pc = (openStrings[string] + fret) % 12
                     guard pitchClasses.contains(pc) else { continue }
+                    if let frets = positionFrets, !frets.contains(fret) { continue }
                     let cx = fret == 0 ? nutX - radius - 5 : fretX(fret) - fretWidth / 2
                     let rect = CGRect(x: cx - radius, y: y(string) - radius, width: radius * 2, height: radius * 2)
                     let isRoot = pc == root
