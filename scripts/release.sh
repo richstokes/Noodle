@@ -13,8 +13,11 @@
 #   1. A "Developer ID Application" certificate in your login keychain
 #      (Xcode > Settings > Accounts > Manage Certificates > + > Developer ID Application)
 #   2. Notary credentials stored under the profile name below:
-#      xcrun notarytool store-credentials noodle-notary --apple-id <you> --team-id <TEAMID>
-#      (asks for an app-specific password from account.apple.com)
+#      xcrun notarytool store-credentials noodle-notary --key AuthKey_XXX.p8 --key-id XXX --issuer <issuer-id>
+#      (an App Store Connect API key; --apple-id/--team-id with an app-specific password also works)
+#
+# It always releases origin/main, built in a temporary worktree, so local
+# uncommitted or unpushed changes are never included. The DMG ends up in dist/.
 #
 # Env overrides: SIGN_ID (identity name or hash), NOTARY_PROFILE (default noodle-notary).
 set -euo pipefail
@@ -39,8 +42,9 @@ step() { printf '\n==> %s\n' "$*"; }
 # --- Preflight -------------------------------------------------------------
 
 SIGN_ID=${SIGN_ID:-$(security find-identity -v -p codesigning \
-    | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)}
+    | sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) "Developer ID Application: .*/\1/p' | head -1)}
 [[ -n "$SIGN_ID" ]] || die "no 'Developer ID Application' certificate in the keychain (see setup notes at the top of this script)"
+SIGN_NAME=$(security find-identity -v -p codesigning | grep "$SIGN_ID" | sed -n 's/.*"\(.*\)"/\1/p' | head -1)
 
 if (( ! DRY_RUN )); then
     command -v gh >/dev/null || die "gh CLI not installed"
@@ -57,8 +61,6 @@ if [[ -z "${NOODLE_RELEASE_WORKTREE:-}" ]]; then
     git worktree add -q --detach "$WT" origin/main
     cleanup() { git worktree remove --force "$WT" 2>/dev/null || true; }
     trap cleanup EXIT
-    # Reuse the main checkout's build cache so the release doesn't compile from scratch.
-    [[ -d .build ]] && cp -Rc .build "$WT/.build" 2>/dev/null || true
     echo "Building origin/main ($(git rev-parse --short origin/main)) in $WT"
     status=0
     NOODLE_RELEASE_WORKTREE=1 SIGN_ID="$SIGN_ID" "$WT/scripts/release.sh" "$@" || status=$?
@@ -89,7 +91,7 @@ BUILD=$(git rev-list --count HEAD)
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die "tag $TAG already exists"
 
 echo "Releasing Noodle $VERSION (build $BUILD), last release: ${LAST:-none}"
-echo "Signing as: $SIGN_ID"
+echo "Signing as: ${SIGN_NAME:-$SIGN_ID}"
 (( DRY_RUN )) && echo "(dry run: no notarization, tag or release)"
 
 # --- Build and sign the app ------------------------------------------------
