@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.5 - 2026-12-12
+
 - Tidier window: song title and artist in the title bar with Refresh and Re-analyse as toolbar buttons, sections grouped into panels
 - Click the key name to change it. The label above says whether it's a guess (with how sure), worked out by hand, or your pick
 - Fretboard drawn as a neck (board, solid nut, soft inlays) with a fade where it scrolls on
