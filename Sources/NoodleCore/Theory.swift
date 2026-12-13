@@ -137,15 +137,17 @@ public enum Theory {
                     name: "\(name) Dorian",
                     notes: notes(.dorian, root: t, flats: flats),
                 pitchClasses: pcs(.dorian, root: t),
-                    tip: why(.dorian, "The song leans on a major 6th (\(Note.name(t + 9, flats: flats)))") + ". Natural minor with a raised 6th"
+                    tip: why(.dorian, "Worth a try: there seems to be a major 6th (\(Note.name(t + 9, flats: flats))) in the song") + ". Natural minor with a raised 6th"
                 ))
             }
-            if offer(.phrygian, 1, over: 2) {
+            // Phrygian and Lydian only come from annotations. Guessed from audio they
+            // were wrong about 85% of the time (see docs/MODELS.md).
+            if known == .phrygian {
                 out.append(ScaleSuggestion(
                     name: "\(name) Phrygian",
                     notes: notes(.phrygian, root: t, flats: true),
                 pitchClasses: pcs(.phrygian, root: t),
-                    tip: why(.phrygian, "There's a flat 2nd (\(Note.name(t + 1, flats: true))) a semitone above the root") + ". Natural minor with a b2: dark, Spanish or metal sounding"
+                    tip: why(.phrygian, "") + ". Natural minor with a b2 (\(Note.name(t + 1, flats: true))): dark, Spanish or metal sounding"
                 ))
             }
             if known != .dorian && known != .phrygian {
@@ -161,7 +163,7 @@ public enum Theory {
                     name: "\(name) harmonic minor",
                     notes: notes(.harmonicMinor, root: t, flats: flats),
                 pitchClasses: pcs(.harmonicMinor, root: t),
-                    tip: why(.harmonicMinor, "There's a raised 7th (\(Note.name(t + 11, flats: flats))) in there, probably a major V chord") + ". Try this over it"
+                    tip: why(.harmonicMinor, "There seems to be a raised 7th (\(Note.name(t + 11, flats: flats))) in there, probably a major V chord") + ". Try this over that chord"
                 ))
             }
         } else {
@@ -177,7 +179,7 @@ public enum Theory {
                     name: "\(name) Mixolydian",
                     notes: notes(.mixolydian, root: t, flats: flats),
                 pitchClasses: pcs(.mixolydian, root: t),
-                    tip: why(.mixolydian, "The song uses a flat 7th (\(Note.name(t + 10, flats: flats))), very common in rock") + ". Major scale with a b7"
+                    tip: why(.mixolydian, "Worth a try: there seems to be a flat 7th (\(Note.name(t + 10, flats: flats))) in the song, common in rock and blues") + ". Major scale with a b7"
                 ))
                 out.append(ScaleSuggestion(
                     name: "\(name) minor pentatonic",
@@ -186,12 +188,12 @@ public enum Theory {
                     tip: "For a bluesier, rockier sound. Root at \(fretText(t)). Mix it with the major pentatonic"
                 ))
             }
-            if offer(.lydian, 6, over: 5) {
+            if known == .lydian {
                 out.append(ScaleSuggestion(
                     name: "\(name) Lydian",
                     notes: notes(.lydian, root: t, flats: false),
                 pitchClasses: pcs(.lydian, root: t),
-                    tip: why(.lydian, "There's a sharp 4th (\(Note.name(t + 6, flats: false))) where the plain 4th would be") + ". Major scale with a #4: bright, floaty, film-score sounding"
+                    tip: why(.lydian, "") + ". Major scale with a #4 (\(Note.name(t + 6, flats: false))): bright, floaty, film-score sounding"
                 ))
             }
             if known != .mixolydian && known != .lydian {

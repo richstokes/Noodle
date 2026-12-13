@@ -4,7 +4,12 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- Phrygian and Lydian are now only shown for songs annotated that way. Guessed from audio they were wrong about 6 times in 7
+- Dorian and Mixolydian guesses are worded as "worth a try", since they're right about 1 time in 3
+
+### Models
+
+- 2026-12-12 - Scale suggestions: removed audio-based Phrygian and Lydian detection (5% and 7% false alarms against ~2% of songs really being in those modes). Dorian, Mixolydian and harmonic minor rules unchanged. Networks unchanged
 
 ## 0.1.3 - 2026-12-12
 

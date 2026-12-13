@@ -22,7 +22,7 @@ macOS asks for two permissions:
 
 Play something in Spotify or Apple Music. Whichever one is playing takes over the window. Noodle shows the key and tempo within a couple of seconds and firms them up as the song plays.
 
-- Scales go beyond pentatonic and major/minor: Dorian, Mixolydian, Phrygian, Lydian and harmonic minor show up when the song calls for them
+- Scales go beyond pentatonic and major/minor. For known songs you get the mode people annotated (Dorian, Mixolydian, Phrygian, Lydian, harmonic minor). For other songs Dorian and Mixolydian are suggested as "worth a try" when the audio hints at them
 - Click a scale to see it on the fretboard. The neck scrolls sideways up to fret 24
 - Guitar / Piano swaps the fretboard for a keyboard
 - "One position" shows just the classic first-position box (one octave on piano)

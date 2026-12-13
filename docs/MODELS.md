@@ -99,7 +99,7 @@ Jazz and classical are clearly worse, though on small samples (27 and 35 songs).
 
 Tested separately from key detection: given the right key, does the app offer the mode the song is annotated in? 1,060 modal songs from Hooktheory (`eval/modes.tsv`, `analyze --scales`, `eval/scale_report.py`):
 
-| annotated mode | songs | offered, from audio alone | offered, song in the lookup table |
+| annotated mode | songs | audio rule fires | offered, song in the lookup table |
 |---|---|---|---|
 | Dorian | 455 | 46% | 96% |
 | Mixolydian | 378 | 50% | 97% |
@@ -109,7 +109,18 @@ Tested separately from key detection: given the right key, does the app offer th
 
 The lookup column is the same source as the labels, so it only shows the table is wired up and the names match; it isn't an independent accuracy figure. When the table knows the mode, that scale is listed first.
 
-From audio alone, on 8,869 plain major/minor songs, the app wrongly adds Mixolydian or Lydian to about 7% of major songs each, and Dorian to 10%, harmonic minor to 7% and Phrygian to 5% of minor ones. The pentatonic and blues suggestions still fit Dorian and Mixolydian songs, so a miss there is a missed better option, not a bad one.
+From audio alone, on 8,869 plain major/minor songs, the same rule fires wrongly for Dorian on 10% of minor songs, harmonic minor 7%, Phrygian 5%, and for Mixolydian and Lydian on 7% of major songs each. Rock is no worse than average for major keys (12% get some mode) and a bit worse for minor (24% of 59 songs).
+
+What matters is how often a suggestion is right, and modal songs are rare (about 10% of the table), so the false alarms outnumber the hits:
+
+| mode | share of songs | caught | false alarm | right when suggested |
+|---|---|---|---|---|
+| Dorian | ~10% of minor | 45% | 10% | about 1 in 3 |
+| Mixolydian | ~7% of major | 50% | 7% | about 1 in 3 |
+| Phrygian | ~2% of minor | 36% | 5% | about 1 in 7 |
+| Lydian | ~2% of major | 64% | 7% | about 1 in 7 |
+
+Stricter thresholds cut hits and false alarms together (Lydian at 2.5x: 32% caught, 2.8% false, still about 1 in 5). So Phrygian and Lydian are only shown when the lookup table says so, never guessed from audio. Dorian and Mixolydian are still guessed, worded as "worth a try" and never listed first; the pentatonic and blues scales above them fit either way.
 
 ## Things I tried that didn't help
 
