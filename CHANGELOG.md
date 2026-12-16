@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.12 - 2026-12-15
+
 - Fixed live listening when the Mac's output is an audio interface that also has inputs (a Focusrite Scarlett, for example). Noodle was reading the interface's input channels instead of the player's audio, so it showed "Can't hear Spotify", or would have analysed whatever was plugged into the interface
 
 ## 0.1.11 - 2026-12-13
