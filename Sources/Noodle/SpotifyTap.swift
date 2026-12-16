@@ -151,10 +151,15 @@ final class SpotifyTap {
         // A gap in capturing means the chunk can't be timed any more.
         guard capturing else { chunkStart = nil; return }
         if buffer.isEmpty { chunkStart = Date() }
-        let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
+        // The aggregate device hands over the output device's own inputs first (the
+        // mic and instrument inputs of a USB interface, say) and the tap after
+        // them, so the tap is always the tail of the list. Reading from the front
+        // gave silence, or the guitar plugged into the interface, on such devices.
+        let all = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
+        let buffers = Array(all.suffix(interleaved ? 1 : channels))
         guard let first = buffers.first, let firstData = first.mData else { return }
 
-        if interleaved || buffers.count == 1 {
+        if buffers.count == 1 {
             // One buffer of interleaved frames: average the channels.
             let total = Int(first.mDataByteSize) / MemoryLayout<Float>.size
             let ch = max(1, Int(first.mNumberChannels))
@@ -168,7 +173,7 @@ final class SpotifyTap {
             }
         } else {
             // One buffer per channel.
-            let frames = Int(first.mDataByteSize) / MemoryLayout<Float>.size
+            let frames = buffers.map { Int($0.mDataByteSize) / MemoryLayout<Float>.size }.min() ?? 0
             let pointers = buffers.compactMap { $0.mData?.assumingMemoryBound(to: Float.self) }
             buffer.reserveCapacity(buffer.count + frames)
             for f in 0..<frames {
