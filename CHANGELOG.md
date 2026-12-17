@@ -4,7 +4,7 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- The fretboard now gets the full width of the window. Scales and chords stay underneath it in wide windows instead of moving to a column on the right
 
 ## 0.1.12 - 2026-12-15
 

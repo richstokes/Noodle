@@ -52,7 +52,7 @@ struct ContentView: View {
         // The content scrolls when the window is short.
         GeometryReader { geo in
             ScrollView(.vertical) {
-                content(wide: geo.size.width >= 900)
+                content
                     .padding(16)
                     .frame(maxWidth: 1400, alignment: .leading)
                     .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
@@ -87,7 +87,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func content(wide: Bool) -> some View {
+    private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
             switch model.phase {
             case .idle(let message):
@@ -103,7 +103,7 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .ready(let report):
-                ReportView(report: report, wide: wide)
+                ReportView(report: report)
             }
             if let problem = model.captureProblem {
                 Label(problem, systemImage: "speaker.slash")
@@ -182,8 +182,6 @@ extension View {
 struct ReportView: View {
     @EnvironmentObject var model: AppModel
     let report: SongReport
-    /// Plenty of width: scales and chords go beside the fretboard, not under it.
-    var wide = false
 
     private var analysis: AudioAnalysis { report.analysis }
     private var key: MusicalKey { model.activeKey ?? analysis.key }
@@ -205,16 +203,8 @@ struct ReportView: View {
     }
 
     var body: some View {
-        if wide {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 12) { summary; fretboard; details }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 12) { scales.card(); chords.card() }
-                    .frame(width: 360, alignment: .leading)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 12) { summary; fretboard; scales.card(); chords.card(); details }
-        }
+        // Always stacked, so extra window width goes to the fretboard.
+        VStack(alignment: .leading, spacing: 12) { summary; fretboard; scales.card(); chords.card(); details }
     }
 
     private var summary: some View {
