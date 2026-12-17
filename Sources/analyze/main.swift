@@ -257,7 +257,7 @@ if args.first == "--dump", args.count >= 2 {
     for s in Theory.suggestions(for: r.analysis.key, chroma: r.analysis.chroma) {
         print("  \(s.name): \(s.notes.joined(separator: " ")) - \(s.tip)")
     }
-    print("  Chords: " + Theory.diatonicChords(for: r.analysis.key).map { "\($0.numeral) \($0.chord)" }.joined(separator: "  "))
+    print("  Chords: " + Theory.diatonicChords(for: r.analysis.key).map { "\($0.numeral) \($0.chord.name)" }.joined(separator: "  "))
 } else {
     print("usage: analyze \"Artist\" \"Title\" | analyze --fetch set.tsv [-v] | analyze --eval set.tsv [-v]")
 }

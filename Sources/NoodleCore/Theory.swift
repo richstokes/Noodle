@@ -299,17 +299,18 @@ public enum Theory {
     private static func minorFlats(_ tonic: Int) -> Bool { MusicalKey(tonic: tonic, isMinor: true).prefersFlats }
 
     /// The diatonic triads for the key, in scale-degree order.
-    public static func diatonicChords(for key: MusicalKey) -> [(numeral: String, chord: String)] {
+    public static func diatonicChords(for key: MusicalKey) -> [(numeral: String, chord: Chord)] {
         let flats = key.prefersFlats
         let steps = key.isMinor ? ScaleType.naturalMinor.intervals : ScaleType.major.intervals
-        let qualities = key.isMinor
-            ? ["m", "dim", "", "m", "m", "", ""]
-            : ["", "m", "m", "", "", "m", "dim"]
+        let qualities: [ChordQuality] = key.isMinor
+            ? [.minor, .diminished, .major, .minor, .minor, .major, .major]
+            : [.major, .minor, .minor, .major, .major, .minor, .diminished]
         let numerals = key.isMinor
             ? ["i", "ii°", "III", "iv", "v", "VI", "VII"]
             : ["I", "ii", "iii", "IV", "V", "vi", "vii°"]
         return (0..<7).map { i in
-            (numerals[i], Note.name(key.tonic + steps[i], flats: flats) + qualities[i])
+            let root = key.tonic + steps[i]
+            return (numerals[i], Chord(root: root, quality: qualities[i], rootName: Note.name(root, flats: flats)))
         }
     }
 }

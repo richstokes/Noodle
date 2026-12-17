@@ -4,7 +4,8 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- Click a chord under "Chords in this key" to see how to finger it on guitar, with arrows (or the arrow keys) to step through positions up the neck
+- New Chordbook window (Window > Chordbook, ⌘B): look up any root in 17 chord types, whatever song is playing
 
 ## 0.1.14 - 2026-12-16
 

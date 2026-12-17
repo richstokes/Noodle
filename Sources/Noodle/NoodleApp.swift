@@ -19,6 +19,11 @@ struct NoodleApp: App {
             }
         }
 
+        // SwiftUI lists this in the Window menu by itself.
+        Window("Chordbook", id: Chordbook.windowID) { ChordbookView() }
+            .windowResizability(.contentSize)
+            .keyboardShortcut("b", modifiers: .command)
+
         Settings { SettingsView() }
     }
 }
@@ -186,6 +191,8 @@ struct ReportView: View {
     private var analysis: AudioAnalysis { report.analysis }
     private var key: MusicalKey { model.activeKey ?? analysis.key }
     @State private var selectedScaleID: String?
+    /// Numeral of the chord whose fingering is popped up.
+    @State private var openChord: String?
     /// Guitar neck or piano keyboard; remembered between launches.
     @AppStorage("instrument") private var instrument = "guitar"
     /// Show one position of the scale only; remembered between launches.
@@ -410,18 +417,30 @@ struct ReportView: View {
     private var chords: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("CHORDS IN THIS KEY").font(.caption2).foregroundStyle(.secondary)
+            Text("Click a chord to see how to play it").font(.caption2).foregroundStyle(.tertiary)
             HStack(spacing: 4) {
                 ForEach(Theory.diatonicChords(for: key), id: \.numeral) { c in
-                    VStack(spacing: 1) {
-                        Text(c.chord).font(.callout.weight(.medium))
-                        Text(c.numeral).font(.caption2).foregroundStyle(.secondary)
+                    Button { openChord = c.numeral } label: {
+                        VStack(spacing: 1) {
+                            Text(c.chord.name).font(.callout.weight(.medium))
+                            Text(c.numeral).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(openChord == c.numeral ? AnyShapeStyle(Color.accentColor.opacity(0.25)) : AnyShapeStyle(.quaternary.opacity(0.5)),
+                                    in: RoundedRectangle(cornerRadius: 5))
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 5))
+                    .buttonStyle(.plain)
+                    .popover(isPresented: Binding(
+                        get: { openChord == c.numeral },
+                        set: { if !$0, openChord == c.numeral { openChord = nil } }), arrowEdge: .top) {
+                        ChordPopover(chord: c.chord)
+                    }
                 }
             }
         }
+        .onChange(of: key) { openChord = nil }
     }
 
     private func matchDiffers(_ r: SongReport) -> Bool {
