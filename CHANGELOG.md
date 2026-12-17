@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.14 - 2026-12-16
+
 - Notes on the top string no longer touch the controls above the fretboard when scroll bars are always shown
 
 ## 0.1.13 - 2026-12-16
