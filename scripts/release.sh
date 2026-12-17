@@ -17,6 +17,10 @@
 #      xcrun notarytool store-credentials noodle-notary --key AuthKey_XXX.p8 --key-id XXX --issuer <issuer-id>
 #      (an App Store Connect API key; --apple-id/--team-id with an app-specific password also works)
 #
+# What's under "Unreleased" in CHANGELOG.md is moved under the new version in a
+# "Release x.y.z" commit, which is what gets tagged. It's pushed to main together
+# with the tag, after notarization, so a failed release leaves nothing behind.
+#
 # It always releases origin/main, built in a temporary worktree, so local
 # uncommitted or unpushed changes are never included. The DMG ends up in dist/.
 #
@@ -67,6 +71,10 @@ if [[ -z "${NOODLE_RELEASE_WORKTREE:-}" ]]; then
     NOODLE_RELEASE_WORKTREE=1 SIGN_ID="$SIGN_ID" "$WT/scripts/release.sh" "$@" || status=$?
     mkdir -p dist
     [[ -f "$WT/dist/Noodle.dmg" ]] && cp "$WT/dist/Noodle.dmg" dist/Noodle.dmg
+    # Pick up the release commit here too, when that's a plain fast-forward.
+    if (( status == 0 && ! DRY_RUN )) && [[ "$(git branch --show-current)" == main ]]; then
+        git merge -q --ff-only origin/main 2>/dev/null || echo "note: local main not updated; run git pull --rebase" >&2
+    fi
     exit $status
 fi
 
@@ -88,8 +96,17 @@ else
     esac
 fi
 TAG="v$VERSION"
-BUILD=$(git rev-list --count HEAD)
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die "tag $TAG already exists"
+
+# Only committed in this worktree for now; pushed once the build is notarized.
+VERSION="$VERSION" TODAY=$(date +%F) perl -0pi -e \
+    's/^## Unreleased\n\n(?!Nothing yet|## )/## Unreleased\n\nNothing yet.\n\n## $ENV{VERSION} - $ENV{TODAY}\n\n/m' CHANGELOG.md
+if git diff --quiet -- CHANGELOG.md; then
+    echo "warning: nothing under Unreleased in CHANGELOG.md" >&2
+else
+    git commit -q -m "Release $VERSION" -- CHANGELOG.md
+fi
+BUILD=$(git rev-list --count HEAD)
 
 echo "Releasing Noodle $VERSION (build $BUILD), last release: ${LAST:-none}"
 echo "Signing as: ${SIGN_NAME:-$SIGN_ID}"
@@ -140,7 +157,11 @@ spctl --assess --type open --context context:primary-signature -v "$DMG"
 
 step "Tagging $TAG and publishing release"
 git tag -a "$TAG" -m "Noodle $VERSION"
-git push -q origin "$TAG"
+# Both or neither, so a tag can't end up on a commit that isn't on main.
+if ! git push -q --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"; then
+    git tag -d "$TAG" >/dev/null
+    die "couldn't push to main (did it move during the build?). Nothing was published; run this again"
+fi
 
 NOTES=$(cat <<EOF
 Download **Noodle.dmg** below, open it and drag Noodle to Applications. Needs macOS 14.4 or later (Apple Silicon or Intel).
