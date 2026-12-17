@@ -6,6 +6,24 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 Nothing yet.
 
+## 0.1.16 - 2026-12-16
+
+- With Piano selected, chords show on a keyboard instead of a guitar neck, in the pop-up and the Chordbook. The arrows step through inversions, with right-hand fingering
+- The Chordbook has its own Guitar / Piano switch. It's the same setting as the main window
+
+## 0.1.15 - 2026-12-16
+
+- Click a chord under "Chords in this key" to see how to play it on guitar, with arrows (or the arrow keys) to step through positions up the neck
+- New Chordbook window (Window > Chordbook, ⌘B): look up any root in 17 chord types, whatever song is playing
+
+## 0.1.14 - 2026-12-16
+
+- Notes on the top string no longer touch the controls above the fretboard when scroll bars are always shown
+
+## 0.1.13 - 2026-12-16
+
+- The fretboard now gets the full width of the window. Scales and chords stay underneath it in wide windows instead of moving to a column on the right
+
 ## 0.1.12 - 2026-12-15
 
 - Fixed live listening when the Mac's output is an audio interface that also has inputs (a Focusrite Scarlett, for example). Noodle was reading the interface's input channels instead of the player's audio, so it showed "Can't hear Spotify", or would have analysed whatever was plugged into the interface

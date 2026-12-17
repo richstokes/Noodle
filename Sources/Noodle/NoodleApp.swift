@@ -19,6 +19,11 @@ struct NoodleApp: App {
             }
         }
 
+        // SwiftUI lists this in the Window menu by itself.
+        Window("Chordbook", id: Chordbook.windowID) { ChordbookView() }
+            .windowResizability(.contentSize)
+            .keyboardShortcut("b", modifiers: .command)
+
         Settings { SettingsView() }
     }
 }
@@ -52,7 +57,7 @@ struct ContentView: View {
         // The content scrolls when the window is short.
         GeometryReader { geo in
             ScrollView(.vertical) {
-                content(wide: geo.size.width >= 900)
+                content
                     .padding(16)
                     .frame(maxWidth: 1400, alignment: .leading)
                     .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
@@ -87,7 +92,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func content(wide: Bool) -> some View {
+    private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
             switch model.phase {
             case .idle(let message):
@@ -103,7 +108,7 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .ready(let report):
-                ReportView(report: report, wide: wide)
+                ReportView(report: report)
             }
             if let problem = model.captureProblem {
                 Label(problem, systemImage: "speaker.slash")
@@ -114,6 +119,27 @@ struct ContentView: View {
         }
     }
 
+}
+
+/// What scales and chords are drawn on. One setting for the whole app.
+enum Instrument: String {
+    case guitar, piano
+    static let key = "instrument"
+}
+
+struct InstrumentPicker: View {
+    @AppStorage(Instrument.key) private var instrument = Instrument.guitar
+
+    var body: some View {
+        Picker("Instrument", selection: $instrument) {
+            Text("Guitar").tag(Instrument.guitar)
+            Text("Piano").tag(Instrument.piano)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .fixedSize()
+    }
 }
 
 /// The scales the user always wants to see, stored as a comma-separated list.
@@ -182,14 +208,14 @@ extension View {
 struct ReportView: View {
     @EnvironmentObject var model: AppModel
     let report: SongReport
-    /// Plenty of width: scales and chords go beside the fretboard, not under it.
-    var wide = false
 
     private var analysis: AudioAnalysis { report.analysis }
     private var key: MusicalKey { model.activeKey ?? analysis.key }
     @State private var selectedScaleID: String?
+    /// Numeral of the chord whose fingering is popped up.
+    @State private var openChord: String?
     /// Guitar neck or piano keyboard; remembered between launches.
-    @AppStorage("instrument") private var instrument = "guitar"
+    @AppStorage(Instrument.key) private var instrument = Instrument.guitar
     /// Show one position of the scale only; remembered between launches.
     @AppStorage("onePosition") private var onePosition = false
     @AppStorage("showDetails") private var showDetails = false
@@ -205,16 +231,8 @@ struct ReportView: View {
     }
 
     var body: some View {
-        if wide {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 12) { summary; fretboard; details }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 12) { scales.card(); chords.card() }
-                    .frame(width: 360, alignment: .leading)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 12) { summary; fretboard; scales.card(); chords.card(); details }
-        }
+        // Always stacked, so extra window width goes to the fretboard.
+        VStack(alignment: .leading, spacing: 12) { summary; fretboard; scales.card(); chords.card(); details }
     }
 
     private var summary: some View {
@@ -243,16 +261,9 @@ struct ReportView: View {
                             .toggleStyle(.checkbox)
                             .controlSize(.small)
                             .help("Show just the classic first position of the scale, not every note on the neck.")
-                        Picker("Instrument", selection: $instrument) {
-                            Text("Guitar").tag("guitar")
-                            Text("Piano").tag("piano")
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .controlSize(.small)
-                        .fixedSize()
+                        InstrumentPicker()
                     }
-                    if instrument == "piano" {
+                    if instrument == .piano {
                         PianoView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats, oneOctave: onePosition)
                     } else {
                         FretboardView(pitchClasses: scale.pitchClasses, flats: key.prefersFlats, onePosition: onePosition)
@@ -420,18 +431,30 @@ struct ReportView: View {
     private var chords: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("CHORDS IN THIS KEY").font(.caption2).foregroundStyle(.secondary)
+            Text("Click a chord to see how to play it").font(.caption2).foregroundStyle(.tertiary)
             HStack(spacing: 4) {
                 ForEach(Theory.diatonicChords(for: key), id: \.numeral) { c in
-                    VStack(spacing: 1) {
-                        Text(c.chord).font(.callout.weight(.medium))
-                        Text(c.numeral).font(.caption2).foregroundStyle(.secondary)
+                    Button { openChord = c.numeral } label: {
+                        VStack(spacing: 1) {
+                            Text(c.chord.name).font(.callout.weight(.medium))
+                            Text(c.numeral).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(openChord == c.numeral ? AnyShapeStyle(Color.accentColor.opacity(0.25)) : AnyShapeStyle(.quaternary.opacity(0.5)),
+                                    in: RoundedRectangle(cornerRadius: 5))
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 5))
+                    .buttonStyle(.plain)
+                    .popover(isPresented: Binding(
+                        get: { openChord == c.numeral },
+                        set: { if !$0, openChord == c.numeral { openChord = nil } }), arrowEdge: .top) {
+                        ChordPopover(chord: c.chord)
+                    }
                 }
             }
         }
+        .onChange(of: key) { openChord = nil }
     }
 
     private func matchDiffers(_ r: SongReport) -> Bool {
@@ -480,54 +503,83 @@ struct PianoView: View {
     var oneOctave = false
 
     @State private var width: CGFloat = 620
-    private let whites = [0, 2, 4, 5, 7, 9, 11]
-    // Black keys sit after these white keys of each octave (C# after C, and so on).
-    private let blacks: [(after: Int, pc: Int)] = [(0, 1), (1, 3), (3, 6), (4, 8), (5, 10)]
-    private let octaves = 2
+    private let whiteKeys = 15                          // two octaves, finishing on a C
+
+    private var marks: [Int: PianoKeyboard.Mark] {
+        let root = pitchClasses.first
+        var marks: [Int: PianoKeyboard.Mark] = [:]
+        for semitone in 0...24 where pitchClasses.contains(semitone % 12) {
+            if oneOctave, let root, !(root...(root + 12)).contains(semitone) { continue }
+            marks[semitone] = .init(label: Note.name(semitone, flats: flats), isRoot: semitone % 12 == root)
+        }
+        return marks
+    }
+
+    var body: some View {
+        PianoKeyboard(marks: marks, whiteKeys: whiteKeys)
+            .frame(height: min(240, max(120, width / 4.5)))
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+/// Draws a stretch of keyboard with some keys marked.
+struct PianoKeyboard: View {
+    struct Mark {
+        var label: String
+        var isRoot: Bool
+    }
+    /// Keyed by semitones above the first C.
+    let marks: [Int: Mark]
+    /// The first key drawn, in semitones above the first C. Has to be a white key.
+    var start = 0
+    let whiteKeys: Int
+
+    static func isBlack(_ semitone: Int) -> Bool { [1, 3, 6, 8, 10].contains(semitone % 12) }
+
+    /// Centre of a key, counted in white key widths from the left edge.
+    static func centre(of semitone: Int, start: Int) -> CGFloat {
+        let whitesBefore = CGFloat((start..<semitone).filter { !isBlack($0) }.count)
+        return isBlack(semitone) ? whitesBefore : whitesBefore + 0.5
+    }
 
     var body: some View {
         Canvas { ctx, size in
-            let whiteCount = octaves * 7 + 1            // finish on a C
-            let keyWidth = (size.width - 2) / CGFloat(whiteCount)
+            let keyWidth = (size.width - 2) / CGFloat(whiteKeys)
             let blackWidth = keyWidth * 0.6
             let blackHeight = size.height * 0.6
-            let root = pitchClasses.first
             let radius = min(keyWidth * 0.36, blackWidth * 0.5 - 1, 16)
 
-            func mark(_ pc: Int, octave: Int, x: CGFloat, y: CGFloat, onBlack: Bool) {
-                guard pitchClasses.contains(pc) else { return }
-                if oneOctave, let root {
-                    let semitone = octave * 12 + pc
-                    guard semitone >= root, semitone <= root + 12 else { return }
-                }
-                let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
-                let isRoot = pc == root
-                ctx.fill(Path(ellipseIn: rect), with: .color(isRoot ? .accentColor : onBlack ? Color(white: 0.15) : .white))
+            func x(_ semitone: Int) -> CGFloat { 1 + Self.centre(of: semitone, start: start) * keyWidth }
+            func mark(_ semitone: Int, y: CGFloat, onBlack: Bool) {
+                guard let mark = marks[semitone] else { return }
+                let rect = CGRect(x: x(semitone) - radius, y: y - radius, width: radius * 2, height: radius * 2)
+                ctx.fill(Path(ellipseIn: rect), with: .color(mark.isRoot ? .accentColor : onBlack ? Color(white: 0.15) : .white))
                 ctx.stroke(Path(ellipseIn: rect), with: .color(.accentColor), lineWidth: 1.5)
-                ctx.draw(Text(Note.name(pc, flats: flats))
-                    .font(.system(size: radius * 0.9, weight: .semibold))
-                    .foregroundColor(isRoot || onBlack ? .white : .black),
-                    at: CGPoint(x: x, y: y))
+                ctx.draw(Text(mark.label)
+                    .font(.system(size: radius * (mark.label.count == 1 ? 1.1 : 0.9), weight: .semibold))
+                    .foregroundColor(mark.isRoot || onBlack ? .white : .black),
+                    at: CGPoint(x: x(semitone), y: y))
             }
 
-            for i in 0..<whiteCount {
-                let rect = CGRect(x: 1 + CGFloat(i) * keyWidth, y: 1, width: keyWidth, height: size.height - 2)
+            var whites: [Int] = []
+            var semitone = start
+            while whites.count < whiteKeys {
+                if !Self.isBlack(semitone) { whites.append(semitone) }
+                semitone += 1
+            }
+            for key in whites {
+                let rect = CGRect(x: x(key) - keyWidth / 2, y: 1, width: keyWidth, height: size.height - 2)
                 let path = Path(roundedRect: rect, cornerRadius: 3)
                 ctx.fill(path, with: .color(Color(white: 0.93)))
                 ctx.stroke(path, with: .color(Color(white: 0.45)), lineWidth: 1)
-                mark(whites[i % 7], octave: i / 7, x: rect.midX, y: size.height - radius - 8, onBlack: false)
+                mark(key, y: size.height - radius - 8, onBlack: false)
             }
-            for octave in 0..<octaves {
-                for black in blacks {
-                    let x = 1 + CGFloat(octave * 7 + black.after + 1) * keyWidth
-                    let rect = CGRect(x: x - blackWidth / 2, y: 1, width: blackWidth, height: blackHeight)
-                    ctx.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(Color(white: 0.1)))
-                    mark(black.pc, octave: octave, x: x, y: blackHeight - radius - 5, onBlack: true)
-                }
+            for key in start..<(whites.last ?? start) where Self.isBlack(key) {
+                let rect = CGRect(x: x(key) - blackWidth / 2, y: 1, width: blackWidth, height: blackHeight)
+                ctx.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(Color(white: 0.1)))
+                mark(key, y: blackHeight - radius - 5, onBlack: true)
             }
         }
-        .frame(height: min(240, max(120, width / 4.5)))
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
 
@@ -571,8 +623,9 @@ struct FretboardView: View {
             // Fade the right edge so it's clear the neck carries on.
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.955), .init(color: .clear, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
-            // Grows with the window, keeping the proportions of the neck.
-            .frame(height: height)
+            // As tall as the neck, plus the scroll bar when macOS always shows one.
+            // A fixed height here would squeeze the neck up into the controls above.
+            .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
