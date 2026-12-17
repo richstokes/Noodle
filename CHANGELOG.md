@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+- Notes on the top string no longer touch the controls above the fretboard when scroll bars are always shown
+
+## 0.1.13 - 2026-12-16
+
 - The fretboard now gets the full width of the window. Scales and chords stay underneath it in wide windows instead of moving to a column on the right
 
 ## 0.1.12 - 2026-12-15

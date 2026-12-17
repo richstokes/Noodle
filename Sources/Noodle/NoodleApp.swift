@@ -561,8 +561,9 @@ struct FretboardView: View {
             // Fade the right edge so it's clear the neck carries on.
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.955), .init(color: .clear, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
-            // Grows with the window, keeping the proportions of the neck.
-            .frame(height: height)
+            // As tall as the neck, plus the scroll bar when macOS always shows one.
+            // A fixed height here would squeeze the neck up into the controls above.
+            .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
