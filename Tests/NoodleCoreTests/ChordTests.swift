@@ -57,6 +57,26 @@ final class ChordTests: XCTestCase {
         }
     }
 
+    func testPianoVoicings() {
+        for quality in ChordQuality.allCases {
+            for root in 0..<12 {
+                let chord = Chord(root: root, quality: quality)
+                XCTAssertEqual(chord.pianoVoicings.count, chord.pitchClasses.count)
+                for v in chord.pianoVoicings {
+                    let name = "\(chord.name) \(v.name)"
+                    XCTAssertEqual(Set(v.notes.map { $0 % 12 }), Set(chord.pitchClasses), name)
+                    XCTAssertEqual(v.notes[0], chord.pitchClasses[v.inversion], name)
+                    XCTAssertLessThan(v.notes.last! - v.notes[0], 12, name)
+                    XCTAssertEqual(v.fingers.count, v.notes.count, name)
+                    XCTAssertEqual(v.fingers, Array(Set(v.fingers)).sorted(), "\(name): fingers are crossed")
+                    // The diagram draws 11 white keys from the C or F below.
+                    XCTAssertLessThanOrEqual(v.notes.last!, v.notes[0] < 5 ? 17 : 23, name)
+                }
+            }
+        }
+        XCTAssertEqual(Chord(root: 0, quality: .major).pianoVoicings.map(\.fingers), [[1, 3, 5], [1, 2, 5], [1, 3, 5]])
+    }
+
     func testSpelling() {
         XCTAssertEqual(Chord(root: 0, quality: .minor).notes, ["C", "Eb", "G"])
         XCTAssertEqual(Chord(root: 9, quality: .dominant7).notes, ["A", "C#", "E", "G"])

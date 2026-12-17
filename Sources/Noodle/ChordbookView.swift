@@ -22,12 +22,14 @@ struct ChordbookView: View {
     @AppStorage(Chordbook.rootKey) private var root = 0
     @AppStorage(Chordbook.qualityKey) private var quality = ChordQuality.major
     @AppStorage(Chordbook.positionKey) private var position = 0
+    @AppStorage(Instrument.key) private var instrument = Instrument.guitar
 
     private var chord: Chord { Chord(root: root, quality: quality) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
             VStack(alignment: .leading, spacing: 16) {
+                InstrumentPicker()
                 VStack(alignment: .leading, spacing: 6) {
                     Text("ROOT").font(.caption2).foregroundStyle(.secondary)
                     grid(columns: 4) {
@@ -49,35 +51,54 @@ struct ChordbookView: View {
             .frame(width: 250)
 
             VStack(spacing: 16) {
-                ChordPositions(chord: chord, position: $position, diagramHeight: 250)
-                thumbnails
+                ChordPositions(chord: chord, position: $position, diagramHeight: instrument == .piano ? 170 : 250)
+                if instrument == .piano { pianoThumbnails } else { guitarThumbnails }
             }
-            .frame(width: 370)
+            // A keyboard needs more width than a chord box.
+            .frame(width: instrument == .piano ? 470 : 370)
         }
         .padding(20)
         .fixedSize()
+        .onChange(of: instrument) { position = 0 }
     }
 
     /// Every position at a glance. Click one to see it full size.
-    private var thumbnails: some View {
+    private var guitarThumbnails: some View {
         let voicings = chord.voicings
         return grid(columns: 4) {
             ForEach(voicings.indices, id: \.self) { i in
-                Button { position = i } label: {
-                    ChordDiagram(voicing: voicings[i], chord: chord, compact: true)
-                        .frame(height: 74)
-                        .padding(5)
-                        .frame(maxWidth: .infinity)
-                        .background(i == position ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.05),
-                                    in: RoundedRectangle(cornerRadius: 6))
-                        .contentShape(Rectangle())
+                thumbnail(i, label: "Position \(i + 1)") {
+                    ChordDiagram(voicing: voicings[i], chord: chord, compact: true).frame(height: 74)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Position \(i + 1)")
             }
         }
         // Two rows' worth, so the window doesn't change size from chord to chord.
         .frame(height: 174, alignment: .top)
+    }
+
+    private var pianoThumbnails: some View {
+        let voicings = chord.pianoVoicings
+        return grid(columns: 3) {
+            ForEach(voicings.indices, id: \.self) { i in
+                thumbnail(i, label: voicings[i].name) {
+                    PianoChordDiagram(voicing: voicings[i], chord: chord, compact: true).frame(height: 52)
+                }
+            }
+        }
+        .frame(height: 130, alignment: .top)
+    }
+
+    private func thumbnail<Content: View>(_ i: Int, label: String, @ViewBuilder content: () -> Content) -> some View {
+        Button { position = i } label: {
+            content()
+                .padding(5)
+                .frame(maxWidth: .infinity)
+                .background(i == position ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.05),
+                            in: RoundedRectangle(cornerRadius: 6))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private func grid<Content: View>(columns: Int, @ViewBuilder content: () -> Content) -> some View {
@@ -109,12 +130,13 @@ struct ChordbookView: View {
 struct ChordPopover: View {
     let chord: Chord
     @State private var position = 0
+    @AppStorage(Instrument.key) private var instrument = Instrument.guitar
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 14) {
-            ChordPositions(chord: chord, position: $position, diagramHeight: 210)
+            ChordPositions(chord: chord, position: $position, diagramHeight: instrument == .piano ? 150 : 210)
             Button("Open in Chordbook") {
                 Chordbook.select(chord, position: position)
                 dismiss()
@@ -123,20 +145,22 @@ struct ChordPopover: View {
             .controlSize(.small)
         }
         .padding(16)
-        .frame(width: 340)
+        .frame(width: instrument == .piano ? 440 : 340)
     }
 }
 
 /// A chord's name, notes and one fingering, with arrows to step through the rest.
+/// Drawn for whichever instrument is chosen: positions on guitar, inversions on piano.
 struct ChordPositions: View {
     let chord: Chord
     @Binding var position: Int
     let diagramHeight: CGFloat
+    @AppStorage(Instrument.key) private var instrument = Instrument.guitar
 
     var body: some View {
-        let voicings = chord.voicings
-        let index = min(max(position, 0), voicings.count - 1)
-        let voicing = voicings[index]
+        let guitar = chord.voicings, piano = chord.pianoVoicings
+        let count = instrument == .piano ? piano.count : guitar.count
+        let index = min(max(position, 0), count - 1)
         VStack(spacing: 10) {
             VStack(spacing: 2) {
                 Text(chord.name).font(.system(size: 28, weight: .semibold))
@@ -145,20 +169,32 @@ struct ChordPositions: View {
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 8) {
-                step("chevron.left", "Previous position", .leftArrow, to: (index + voicings.count - 1) % voicings.count)
-                ChordDiagram(voicing: voicing, chord: chord)
-                    .frame(height: diagramHeight)
-                    .frame(maxWidth: .infinity)
-                step("chevron.right", "Next position", .rightArrow, to: (index + 1) % voicings.count)
+                step("chevron.left", "Previous position", .leftArrow, to: (index + count - 1) % count)
+                Group {
+                    if instrument == .piano {
+                        PianoChordDiagram(voicing: piano[index], chord: chord)
+                    } else {
+                        ChordDiagram(voicing: guitar[index], chord: chord)
+                    }
+                }
+                .frame(height: diagramHeight)
+                .frame(maxWidth: .infinity)
+                step("chevron.right", "Next position", .rightArrow, to: (index + 1) % count)
             }
             VStack(spacing: 2) {
-                Text("\(voicing.isOpen ? "Open chord" : "Fret \(voicing.position)") · \(index + 1) of \(voicings.count)")
-                    .font(.callout)
-                Text(voicing.tab)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .help("Frets from the low E string to the high E. x means don't play it.")
+                if instrument == .piano {
+                    Text("\(piano[index].name) · \(index + 1) of \(count)").font(.callout)
+                    Text("Right-hand fingers, thumb is 1").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    let voicing = guitar[index]
+                    Text("\(voicing.isOpen ? "Open chord" : "Fret \(voicing.position)") · \(index + 1) of \(count)")
+                        .font(.callout)
+                    Text(voicing.tab)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .help("Frets from the low E string to the high E. x means don't play it.")
+                }
             }
         }
     }
@@ -174,6 +210,43 @@ struct ChordPositions: View {
         .keyboardShortcut(key, modifiers: [])
         .help("\(label) (arrow keys work too)")
         .accessibilityLabel(label)
+    }
+}
+
+/// A chord on the keyboard: finger numbers on the keys, note names underneath.
+struct PianoChordDiagram: View {
+    let voicing: PianoVoicing
+    let chord: Chord
+    /// Thumbnail: just the marked keys.
+    var compact = false
+
+    private let whiteKeys = 11
+    /// Start on the C or F below the chord. Eleven white keys from there always fit it.
+    private var start: Int { (voicing.notes.first ?? 0) < 5 ? 0 : 5 }
+
+    private var marks: [Int: PianoKeyboard.Mark] {
+        Dictionary(uniqueKeysWithValues: zip(voicing.notes, voicing.fingers).map { note, finger in
+            (note, .init(label: compact ? "" : "\(finger)", isRoot: note % 12 == chord.root))
+        })
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            PianoKeyboard(marks: marks, start: start, whiteKeys: whiteKeys)
+            if !compact {
+                Canvas { ctx, size in
+                    for note in voicing.notes {
+                        let isRoot = note % 12 == chord.root
+                        let x = 1 + PianoKeyboard.centre(of: note, start: start) * (size.width - 2) / CGFloat(whiteKeys)
+                        ctx.draw(Text(chord.noteName(note % 12)).font(.system(size: 11, weight: isRoot ? .bold : .regular))
+                            .foregroundColor(isRoot ? .accentColor : .secondary), at: CGPoint(x: x, y: size.height / 2))
+                    }
+                }
+                .frame(height: 16)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("\(chord.longName), \(voicing.name), \(voicing.notes.map { chord.noteName($0 % 12) }.joined(separator: " "))")
     }
 }
 

@@ -126,6 +126,44 @@ public struct Chord: Sendable, Hashable {
             .sorted { $0.position < $1.position }
         return open + movable
     }
+
+    /// Ways to play it on a piano with the right hand: root position, then each inversion.
+    public var pianoVoicings: [PianoVoicing] {
+        pitchClasses.indices.map { PianoVoicing(pitchClasses: pitchClasses, inversion: $0) }
+    }
+}
+
+/// A chord in close position, so all of it is within an octave of the lowest note.
+public struct PianoVoicing: Sendable, Hashable {
+    /// Notes low to high, in semitones above a C. The lowest is in the first octave.
+    public let notes: [Int]
+    /// Right hand, 1 (thumb) to 5 (little finger).
+    public let fingers: [Int]
+    /// 0 is root position; 1 has the third (or the sus note) at the bottom, and so on.
+    public let inversion: Int
+
+    init(pitchClasses: [Int], inversion: Int) {
+        let bass = pitchClasses[inversion]
+        notes = pitchClasses.map { bass + ($0 - bass + 12) % 12 }.sorted()
+        self.inversion = inversion
+        fingers = Self.fingers(for: notes)
+    }
+
+    public var name: String {
+        ["Root position", "1st inversion", "2nd inversion", "3rd inversion", "4th inversion"][inversion]
+    }
+
+    /// The usual fingerings: thumb and little finger on the outside, with the
+    /// gaps deciding which fingers take the middle (C E G is 1 3 5, E G C is 1 2 5).
+    private static func fingers(for notes: [Int]) -> [Int] {
+        let gaps = zip(notes.dropFirst(), notes).map { $0 - $1 }
+        switch notes.count {
+        case 2: return [1, 5]
+        case 3: return [1, gaps[1] <= 2 ? 4 : gaps[1] >= 5 && gaps[0] < 5 ? 2 : 3, 5]
+        case 4: return [1, 2, gaps[2] <= 2 ? 4 : 3, 5]
+        default: return Array(1...notes.count)
+        }
+    }
 }
 
 /// One way to hold a chord down. Strings run low E to high E.

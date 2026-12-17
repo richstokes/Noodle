@@ -4,7 +4,8 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- With Piano selected, chords show on a keyboard instead of a guitar neck, in the pop-up and the Chordbook. The arrows step through inversions, with right-hand fingering
+- The Chordbook has its own Guitar / Piano switch. It's the same setting as the main window
 
 ## 0.1.15 - 2026-12-16
 
