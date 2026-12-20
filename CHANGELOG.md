@@ -4,6 +4,10 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.18 - 2026-12-20
+
 - When a song has no preview clip, Noodle now says it's listening to work out the key and shows a progress bar counting down the 20 seconds. Before, it showed one grey line and looked like nothing was happening
 
 ## 0.1.17 - 2026-12-20
