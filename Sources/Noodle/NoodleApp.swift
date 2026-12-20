@@ -141,10 +141,7 @@ struct ContentView: View {
                     Text("Getting a first guess from preview clips…").foregroundStyle(.secondary)
                 }
             case .failed(let message):
-                Label(message + (model.listening ? ". Listening to the song itself instead; give it 20 seconds." : ""),
-                      systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                ListeningView(reason: message)
             case .ready(let report):
                 ReportView(report: report)
             }
@@ -177,6 +174,48 @@ struct InstrumentPicker: View {
         .labelsHidden()
         .controlSize(.small)
         .fixedSize()
+    }
+}
+
+/// Shown while there's no result yet because the preview clips came to nothing
+/// and the key has to come from the song as it plays.
+struct ListeningView: View {
+    @EnvironmentObject var model: AppModel
+    /// Why there was no first guess, e.g. "Couldn't find a preview clip for this song".
+    let reason: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if model.paused {
+                Label("Press play in \(model.source.rawValue) and Noodle will work out the key", systemImage: "pause.fill")
+                    .font(.headline)
+            } else {
+                // The tap fills up on its own queue, so ask it how far along it is.
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                    let progress = model.liveProgress()
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Listening to \(model.source.rawValue) to work out the key and tempo", systemImage: "waveform")
+                            .font(.headline)
+                            .symbolEffect(.variableColor.iterative, options: .repeating)
+                        if progress.fraction > 0 {
+                            ProgressView(value: progress.fraction)
+                            Text("About \(progress.secondsLeft) second\(progress.secondsLeft == 1 ? "" : "s") to go")
+                                .font(.callout)
+                                .monospacedDigit()
+                        } else {
+                            ProgressView().progressViewStyle(.linear)
+                            Text("Waiting to hear the song. It takes about 20 seconds once it does")
+                                .font(.callout)
+                        }
+                    }
+                }
+            }
+            Text("\(reason), so there's no quick first guess. Noodle is using the song itself as it plays.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .card()
     }
 }
 

@@ -15,4 +15,5 @@ Noodle is a SwiftPM Mac app: `NoodleCore` (analysis), `Noodle` (SwiftUI app), `a
 - `swift test` checks every chord shape in `Chords.swift` for right notes and playable fingers. Run it after touching the shapes
 - `./build-app.sh` builds and relaunches the app
 - `swift build -c release --product analyze && .build/release/analyze --eval eval/guitar.tsv --clips both --known` scores the hand-labelled guitar list the way the app behaves. Needs the clips fetched first
+- `open -n --env NOODLE_SKIP_CLIPS=1 dist/Noodle.app` runs the app as if no song had a preview clip, to see the listening-only path. Hit Re-analyse if the song is already cached
 - The weights and lookup table files are generated. Don't edit them by hand

@@ -47,6 +47,11 @@ final class SpotifyTap {
         queue.async { self.buffer.removeAll(keepingCapacity: true) }
     }
 
+    /// How much of the next chunk has been collected so far.
+    func secondsCollected() -> TimeInterval {
+        queue.sync { Double(buffer.count) / sampleRate }
+    }
+
     /// Seconds since the tap last delivered any audio buffers at all.
     func secondsSinceAudio() -> TimeInterval {
         queue.sync { Date().timeIntervalSince(lastAudio) }

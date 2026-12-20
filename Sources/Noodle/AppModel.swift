@@ -82,6 +82,13 @@ final class AppModel: ObservableObject {
     var tempoScale: Double { correction.tempoScale ?? 1 }
     var activeBPM: Double? { report.map { $0.analysis.bpm * tempoScale } }
 
+    /// How far through collecting the next stretch of live audio we are, 0 to 1,
+    /// and how many seconds that leaves. For showing progress before there's a result.
+    func liveProgress() -> (fraction: Double, secondsLeft: Int) {
+        let collected = min(tap.secondsCollected(), tap.chunkSeconds)
+        return (collected / tap.chunkSeconds, Int((tap.chunkSeconds - collected).rounded(.up)))
+    }
+
     func refresh() {
         watcher.refresh()
         musicWatcher.refresh()
@@ -227,6 +234,8 @@ final class AppModel: ObservableObject {
                 return
             }
             do {
+                // For testing the no-clips path: open -n --env NOODLE_SKIP_CLIPS=1 dist/Noodle.app
+                if ProcessInfo.processInfo.environment["NOODLE_SKIP_CLIPS"] != nil { throw LookupError.notFound }
                 let r = try await SongAnalyzer.analyze(t)
                 guard !Task.isCancelled else { return }
                 await cache.store(r)
