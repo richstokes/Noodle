@@ -36,6 +36,7 @@ Play something in Spotify or Apple Music. Whichever one is playing takes over th
 - Click a scale to see it on the fretboard. The neck scrolls sideways up to fret 24
 - Guitar / Piano swaps the fretboard for a keyboard
 - Click a chord to see how to play it. The arrows step through positions up the neck, or inversions if you've picked Piano
+- The pin button (or Window > Keep on Top, ⌥⌘T) keeps Noodle above other windows while you play along
 - Window > Chordbook (⌘B) looks up any chord, whatever is playing
 - "One position" shows just the classic first-position box (one octave on piano)
 - Click the relative key under the key name to switch to it

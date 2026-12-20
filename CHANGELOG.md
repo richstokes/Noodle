@@ -4,7 +4,7 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- Keep on Top: the pin button in the toolbar, or Window > Keep on Top (⌥⌘T), floats Noodle above other apps' windows. Applies to the Chordbook too and is remembered
 
 ## 0.1.16 - 2026-12-16
 

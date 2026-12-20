@@ -5,11 +5,13 @@ import SwiftUI
 struct NoodleApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()
+    @AppStorage(KeepOnTop.key) private var keepOnTop = false
 
     var body: some Scene {
         Window("Noodle", id: "main") {
             ContentView()
                 .environmentObject(model)
+                .keepsOnTop()
         }
         .defaultSize(width: 680, height: 820)
         .windowResizability(.contentMinSize)
@@ -17,10 +19,14 @@ struct NoodleApp: App {
             CommandGroup(replacing: .appInfo) {
                 Button("About Noodle") { AppDelegate.showAbout() }
             }
+            CommandGroup(after: .windowSize) {
+                Toggle("Keep on Top", isOn: $keepOnTop)
+                    .keyboardShortcut("t", modifiers: [.command, .option])
+            }
         }
 
         // SwiftUI lists this in the Window menu by itself.
-        Window("Chordbook", id: Chordbook.windowID) { ChordbookView() }
+        Window("Chordbook", id: Chordbook.windowID) { ChordbookView().keepsOnTop() }
             .windowResizability(.contentSize)
             .keyboardShortcut("b", modifiers: .command)
 
@@ -50,8 +56,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Floats Noodle's windows above other apps, so it stays in view while you
+/// play along with something else in front. One setting, remembered.
+enum KeepOnTop {
+    static let key = "keepOnTop"
+}
+
+/// Applies the setting to whichever window the view ends up in.
+private struct KeepOnTopModifier: ViewModifier {
+    @AppStorage(KeepOnTop.key) private var keepOnTop = false
+
+    func body(content: Content) -> some View {
+        content.background(WindowLevel(floating: keepOnTop))
+    }
+
+    private struct WindowLevel: NSViewRepresentable {
+        let floating: Bool
+
+        func makeNSView(context: Context) -> NSView { NSView() }
+        func updateNSView(_ view: NSView, context: Context) {
+            // The view isn't in its window yet the first time round.
+            DispatchQueue.main.async { view.window?.level = floating ? .floating : .normal }
+        }
+    }
+}
+
+extension View {
+    func keepsOnTop() -> some View { modifier(KeepOnTopModifier()) }
+}
+
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
+    @AppStorage(KeepOnTop.key) private var keepOnTop = false
 
     var body: some View {
         // The content scrolls when the window is short.
@@ -80,6 +116,8 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                         .help("Hearing the song as \(model.source.rawValue) plays it. The result firms up as more of the song goes by.")
                 }
+                Toggle(isOn: $keepOnTop) { Label("Keep on Top", systemImage: keepOnTop ? "pin.fill" : "pin") }
+                    .help(keepOnTop ? "Stop keeping Noodle above other windows" : "Keep Noodle above other windows")
                 SettingsLink { Label("Settings", systemImage: "gearshape") }
                     .help("Choose scales to always show")
                 Button { model.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
