@@ -52,6 +52,7 @@ final class AppModel: ObservableObject {
     private var pendingChunks: [SpotifyTap.Chunk] = []
     private var silentChunks = 0
     private var watchdog: Timer?
+    private var recheckObservers: [NSObjectProtocol] = []
 
     /// Stop adding live audio after this much of one song; more doesn't help.
     private let maxLiveSeconds = 900.0
@@ -64,6 +65,7 @@ final class AppModel: ObservableObject {
         }
         watcher.start()
         musicWatcher.start()
+        observeRechecks()
         // Spotify can quit and relaunch, or the output device can change; if a song
         // is playing and the tap has gone quiet, rebuild it.
         watchdog = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -89,9 +91,37 @@ final class AppModel: ObservableObject {
         return (collected / tap.chunkSeconds, Int((tap.chunkSeconds - collected).rounded(.up)))
     }
 
-    func refresh() {
-        watcher.refresh()
-        musicWatcher.refresh()
+    /// The players announce every change, but not that they've quit, and an
+    /// announcement can't tell us permission has just been granted. So ask them
+    /// directly whenever a player opens or quits and whenever Noodle comes to
+    /// the front. This is what the old Refresh button did.
+    private func observeRechecks() {
+        let players = Set(["com.spotify.client", "com.apple.Music"])
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            recheckObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard players.contains(app?.bundleIdentifier ?? "") else { return }
+                MainActor.assumeIsolated { self?.recheck() }
+            })
+        }
+        recheckObservers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.recheck() }
+        })
+    }
+
+    private func recheck() {
+        let answers: [(SpotifyWatcher.Status, Source)] = [
+            (SpotifyWatcher.queryViaAppleScript(), .spotify),
+            (MusicWatcher.queryViaAppleScript(), .appleMusic),
+        ]
+        for (status, sender) in answers {
+            // Without the Automation permission the announcements still work, so
+            // being refused here is no reason to drop the song that's showing.
+            if status == .needsPermission && track != nil { continue }
+            route(status, from: sender)
+        }
     }
 
     /// Two players, one window. A player that starts playing takes over; news
@@ -164,7 +194,7 @@ final class AppModel: ObservableObject {
         case .stopped:
             clear("Nothing playing in Spotify or Apple Music")
         case .needsPermission:
-            clear("Allow Noodle to control \(source.rawValue) in System Settings → Privacy & Security → Automation, then hit refresh. Or just skip to the next song.")
+            clear("Allow Noodle to control \(source.rawValue) in System Settings → Privacy & Security → Automation, then come back to Noodle. Or just skip to the next song.")
         case .playing(let t, let isPaused):
             paused = isPaused
             if t.id != track?.id {

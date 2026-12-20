@@ -4,7 +4,7 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- Removed the Refresh button. Noodle now re-checks what's playing by itself when Spotify or Apple Music opens or quits, and whenever you switch back to it. Quitting the player clears the last song
 
 ## 0.1.18 - 2026-12-20
 

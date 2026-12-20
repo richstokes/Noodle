@@ -120,8 +120,6 @@ struct ContentView: View {
                     .help(keepOnTop ? "Stop keeping Noodle above other windows" : "Keep Noodle above other windows")
                 SettingsLink { Label("Settings", systemImage: "gearshape") }
                     .help("Choose scales to always show")
-                Button { model.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .help("Check what's playing")
                 Button { model.reanalyze() } label: { Label("Re-analyse", systemImage: "waveform.badge.magnifyingglass") }
                     .help("Forget what's been heard of this song and analyse it again")
                     .disabled(model.track == nil)
