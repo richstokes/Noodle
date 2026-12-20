@@ -65,6 +65,11 @@ final class SpotifyWatcher {
     """)
 
     static func queryViaAppleScript() -> Status {
+        // Scripting an app that isn't running launches it. The script checks too,
+        // but only this check is safe while the app is in the middle of quitting.
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.spotify.client").contains(where: { !$0.isTerminated }) else {
+            return .notRunning
+        }
         var error: NSDictionary?
         guard let result = script?.executeAndReturnError(&error).stringValue else {
             if let code = error?[NSAppleScript.errorNumber] as? Int, code == -1743 {

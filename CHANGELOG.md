@@ -4,7 +4,7 @@ Newest first. Model changes get their own "Models" entry with what changed in th
 
 ## Unreleased
 
-Nothing yet.
+- Fixed Spotify reopening by itself after you quit it while Noodle was open (broken in 0.1.19)
 
 ## 0.1.19 - 2026-12-20
 

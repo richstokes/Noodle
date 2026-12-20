@@ -53,6 +53,8 @@ final class AppModel: ObservableObject {
     private var silentChunks = 0
     private var watchdog: Timer?
     private var recheckObservers: [NSObjectProtocol] = []
+    /// Showing the "allow Noodle to control the player" message.
+    private var waitingForPermission = false
 
     /// Stop adding live audio after this much of one song; more doesn't help.
     private let maxLiveSeconds = 900.0
@@ -91,37 +93,27 @@ final class AppModel: ObservableObject {
         return (collected / tap.chunkSeconds, Int((tap.chunkSeconds - collected).rounded(.up)))
     }
 
-    /// The players announce every change, but not that they've quit, and an
-    /// announcement can't tell us permission has just been granted. So ask them
-    /// directly whenever a player opens or quits and whenever Noodle comes to
-    /// the front. This is what the old Refresh button did.
+    /// The players announce every change except quitting, so watch for that.
+    /// And once the Automation permission has been granted there's no
+    /// announcement either, so ask again when Noodle comes back to the front.
+    /// Between them these cover what the old Refresh button was for.
     private func observeRechecks() {
-        let players = Set(["com.spotify.client", "com.apple.Music"])
-        let workspace = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
-            recheckObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
-                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                guard players.contains(app?.bundleIdentifier ?? "") else { return }
-                MainActor.assumeIsolated { self?.recheck() }
-            })
-        }
+        let players: [String: Source] = ["com.spotify.client": .spotify, "com.apple.Music": .appleMusic]
+        recheckObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard let player = players[app?.bundleIdentifier ?? ""] else { return }
+            // Never ask a player that is quitting what it's playing: an Apple
+            // event to an app on its way out makes macOS launch it again.
+            MainActor.assumeIsolated { self?.route(.notRunning, from: player) }
+        })
         recheckObservers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.recheck() }
+            MainActor.assumeIsolated {
+                guard let self, self.waitingForPermission else { return }
+                self.apply(self.source == .spotify ? SpotifyWatcher.queryViaAppleScript() : MusicWatcher.queryViaAppleScript())
+            }
         })
-    }
-
-    private func recheck() {
-        let answers: [(SpotifyWatcher.Status, Source)] = [
-            (SpotifyWatcher.queryViaAppleScript(), .spotify),
-            (MusicWatcher.queryViaAppleScript(), .appleMusic),
-        ]
-        for (status, sender) in answers {
-            // Without the Automation permission the announcements still work, so
-            // being refused here is no reason to drop the song that's showing.
-            if status == .needsPermission && track != nil { continue }
-            route(status, from: sender)
-        }
     }
 
     /// Two players, one window. A player that starts playing takes over; news
@@ -188,6 +180,7 @@ final class AppModel: ObservableObject {
     // MARK: - Spotify state
 
     private func apply(_ status: SpotifyWatcher.Status) {
+        waitingForPermission = status == .needsPermission
         switch status {
         case .notRunning:
             clear("Play something in Spotify or Apple Music")
